@@ -64,4 +64,68 @@ type OSRelease struct {
 }
 
 type OSReleaseCollector struct {
+	infoDesc        *prometheus.Desc
+	versionDesc     *prometheus.Desc
+	supportEndDesc  *prometheus.Desc
+	logger          *slog.Logger
+	osData          *OSRelease
+	dataMutex       sync.RWMutex
+	osReleaseFiles  []string
+	versionValue    float64
+	supportEndTime  time.Time
+	lastRefresh     time.Time
+	refreshInterval time.Duration
+}
+
+type PlistDict struct {
+	Key    []string `xml:"key"`
+	String []string `xml:"string"`
+}
+
+type PlistDocument struct {
+	Dict PlistDict `xml:"dict"`
+}
+
+type OSDataParser interface {
+	Parse(reader io.Reader) (*OSRelease, error)
+	FileType() string
+}
+
+type EnvFileParser struct{}
+
+type PlistFileParser struct{}
+
+func init() {
+	collectorFactory := func() (Collector, error) {
+		return NewOSCollector()
+	}
+	registerOSCollector(collectorFactory)
+}
+
+func registerOSCollector(factory func() (Collector, error)) {
+	collector, err := factory()
+	if err != nil {
+		panic(fmt.Sprintf("failed to create OS collector: %v", err))
+	}
+	if metricCollector, ok := collector.(prometheus.Collector); ok {
+		exporter.Register(metricCollector)
+	} else {
+		panic("OS collector does not implement prometheus.Collector")
+	}
+}
+
+func NewOSCollector() (Collector, error) {
+	collector := &OSReleaseCollector{
+		osReleaseFiles:  []string{etcOSRelease, usrLibOSRelease, systemVersionPlist},
+		refreshInterval: defaultRefreshInterval,
+	}
+	collector.initializeDescriptors()
+	collector.initializeLogger()
+	if err := collector.loadOSData(); err != nil {
+		collector.logger.Warn("Initial OS data load failed", "error", err)
+	}
+	return collector, nil
+}
+
+func (c *OSReleaseCollector) initializeDescriptors() {
 }
