@@ -27,11 +27,14 @@ func createTempFile(t *testing.T, content string, suffix string) string {
 	if suffix != "" {
 		pattern += suffix
 	}
+	
 	file, err := os.CreateTemp("", pattern)
 	require.NoError(t, err)
 	defer file.Close()
+
 	_, err = file.WriteString(content)
 	require.NoError(t, err)
+
 	return file.Name()
 }
 
@@ -112,6 +115,7 @@ HOME_URL="https://example.com"`,
 			},
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			suffix := ""
@@ -143,12 +147,14 @@ HOME_URL="https://example.com"`,
 			assert.Equal(t, tt.expected.Version, c.osData.Version)
 		})
 	}
+
 	t.Run("file not found", func(t *testing.T) {
 		c := createTestCollector(t, []string{"/non/existent/file"})
 		err := c.loadOSData()
 		require.Error(t, err)
 		assert.True(t, errors.Is(err, ErrNoDataFound) || strings.Contains(err.Error(), "all attempts"))
 	})
+
 	t.Run("unsupported file type", func(t *testing.T) {
 		filename := createTempFile(t, "not valid plist xml", "SystemVersion.plist")
 		defer os.Remove(filename)
@@ -181,6 +187,7 @@ VERSION="2.0"`
 		defer c.dataMutex.RUnlock()
 		assert.Equal(t, "Updated", c.osData.Name)
 	})
+
 	t.Run("no refresh when not stale", func(t *testing.T) {
 		filename := createTempFile(t, `NAME="Initial"`, "os-release")
 		defer os.Remove(filename)
@@ -238,6 +245,7 @@ SUPPORT_END="2025-12-31"`, "os-release")
 
 		assert.Equal(t, 3, count, "should produce three metrics")
 	})
+
 	t.Run("with no data", func(t *testing.T) {
 		c := createTestCollector(t, []string{})
 		c.osData = nil
@@ -247,6 +255,7 @@ SUPPORT_END="2025-12-31"`, "os-release")
 		require.Error(t, err)
 		assert.Equal(t, ErrNoDataFound, err)
 	})
+
 	t.Run("version extraction", func(t *testing.T) {
 		tests := []struct {
 			versionID string
@@ -267,6 +276,7 @@ SUPPORT_END="2025-12-31"`, "os-release")
 			})
 		}
 	})
+
 	t.Run("support end time parsing", func(t *testing.T) {
 		originalTimeParse := timeParse
 		defer func() { timeParse = originalTimeParse }()
@@ -340,6 +350,7 @@ VERSION_ID=`,
 			expected: OSRelease{},
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			parser := &EnvFileParser{}
@@ -349,6 +360,7 @@ VERSION_ID=`,
 			assert.Equal(t, tt.expected, *result)
 		})
 	}
+
 	t.Run("scanner error", func(t *testing.T) {
 		errorReader := &errorReader{err: errors.New("read error")}
 		parser := &EnvFileParser{}
@@ -380,6 +392,7 @@ func TestPlistFileParser(t *testing.T) {
 		assert.Equal(t, "14.0", result.Version)
 		assert.Equal(t, "23A344", result.BuildID)
 	})
+
 	t.Run("invalid xml", func(t *testing.T) {
 		content := `invalid xml content`
 		parser := &PlistFileParser{}
@@ -388,6 +401,7 @@ func TestPlistFileParser(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "XML unmarshalling failed")
 	})
+
 	t.Run("read error", func(t *testing.T) {
 		errorReader := &errorReader{err: errors.New("read error")}
 		parser := &PlistFileParser{}
@@ -402,6 +416,7 @@ func TestAccessorMethods(t *testing.T) {
 	c.osData = &OSRelease{Name: "TestOS", Version: "1.0"}
 	c.versionValue = 1.0
 	c.supportEndTime = time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
+
 	assert.Equal(t, "TestOS", c.GetOSName())
 	assert.Equal(t, "1.0", c.GetOSVersion())
 	assert.Equal(t, 1.0, c.GetOSVersionValue())
@@ -409,4 +424,42 @@ func TestAccessorMethods(t *testing.T) {
 }
 
 func TestConcurrentAccess(t *testing.T) {
+	filename := createTempFile(t, `NAME="TestOS"`, "os-release")
+	defer os.Remove(filename)
+
+	c := createTestCollector(t, []string{filename})
+	require.NoError(t, c.loadOSData())
+
+	var wg sync.WaitGroup
+	wg.Add(4)
+
+	go func() {
+		defer wg.Done()
+		ch := make(chan prometheus.Metric, 10)
+		c.Collect(ch)
+	}()
+
+	go func() {
+		defer wg.Done()
+		ch := make(chan *prometheus.Desc, 5)
+		c.Describe(ch)
+	}()
+
+	go func() {
+		defer wg.Done()
+		_ = c.GetOSName()
+	}()
+
+	go func() {
+		defer wg.Done()
+		c.dataMutex.Lock()
+		c.osData = &OSRelease{Name: "Updated"}
+		c.dataMutex.Unlock()
+	}()
+
+	wg.Wait()
+}
+
+func (r *errorReader) Read(p []byte) (n int, err error) {
+	return 0, r.err
 }
