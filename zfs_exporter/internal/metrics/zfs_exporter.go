@@ -212,4 +212,110 @@ func (e *ZfsExporter) checkZFSFileSystem(ch chan<- prometheus.Metric) bool {
 		)
 		return false
 	}
+	if !isExists {
+		ch <- prometheus.MustNewConstMetric(
+			e.ZfsExist,
+			prometheus.GaugeValue,
+			0,
+		)
+		return false
+	}
+	ch <- prometheus.MustNewConstMetric(
+		e.ZfsExist,
+		prometheus.GaugeValue,
+		1,
+	)
+	return true
+}
+
+func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch chan<- prometheus.Metric) {
+	labelsPool := []string{poolName}
+	ch <- prometheus.MustNewConstMetric(
+		e.AllocatedBytes,
+		prometheus.GaugeValue,
+		float64(zpool.Allocated),
+		labelsPool...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.SizeBytes,
+		prometheus.GaugeValue,
+		float64(zpool.Size),
+		labelsPool...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.FreeBytes,
+		prometheus.GaugeValue,
+		float64(zpool.Free),
+		labelsPool...,
+	)
+	ds, err := zpool.Datasets()
+	if err != nil {
+		ch <- prometheus.NewInvalidMetric(
+			e.Snapshots,
+			err,
+		)
+		return
+	}
+	ch <- prometheus.MustNewConstMetric(
+		e.Snapshots,
+		prometheus.GaugeValue,
+		float64(countDatasetsByType(ds, zfs.DatasetSnapshot)),
+		labelsPool...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.Filesystems,
+		prometheus.GaugeValue,
+		float64(countDatasetsByType(ds, zfs.DatasetFilesystem)),
+		labelsPool...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.Volumes,
+		prometheus.GaugeValue,
+		float64(countDatasetsByType(ds, zfs.DatasetVolume)),
+		labelsPool...,
+	)
+	for _, d := range ds {
+		e.collectDatasetMetrics(d, poolName, ch)
+	}
+}
+
+func (e *ZfsExporter) collectDatasetMetrics(d *zfs.Dataset, poolName string, ch chan<- prometheus.Metric) {
+	labelsDataset := []string{d.Name, poolName, d.Type}
+	ch <- prometheus.MustNewConstMetric(
+		e.UsedBytes,
+		prometheus.GaugeValue,
+		float64(d.Used),
+		labelsDataset...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.AvailableBytes,
+		prometheus.GaugeValue,
+		float64(d.Avail),
+		labelsDataset...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.WrittenBytes,
+		prometheus.CounterValue,
+		float64(d.Written),
+		labelsDataset...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.LogicalUsedBytes,
+		prometheus.GaugeValue,
+		float64(d.Logicalused),
+		labelsDataset...,
+	)
+	ch <- prometheus.MustNewConstMetric(
+		e.QuotaBytes,
+		prometheus.GaugeValue,
+		float64(d.Quota),
+		labelsDataset...,
+	)
+}
+
+func (e *ZfsExporter) ZfsCollect(ch chan<- prometheus.Metric) {
+	if !e.checkZFSFileSystem(ch) {
+		return
+	}
+	pools, err := detectAllPoolNames()
 }
