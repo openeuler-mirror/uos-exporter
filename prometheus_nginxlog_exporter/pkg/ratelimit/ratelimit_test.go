@@ -68,4 +68,20 @@ func TestRateLimiter_TokenRefill(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	defer rl.Stop()
+	if err := rl.Get(); err != nil {
+		t.Fatalf("expected token, got error: %v", err)
+	}
+	if err := rl.Get(); err != nil {
+		t.Fatalf("expected token, got error: %v", err)
+	}
+	if err := rl.Get(); err != ErrRateLimited {
+		t.Fatalf("expected rate limit error, got: %v", err)
+	}
+	time.Sleep(102 * time.Millisecond)
+	if err := rl.Get(); err != nil {
+		t.Fatalf("expected token after refill, got error: %v", err)
+	}
+}
+
+func TestWd(t *testing.T) {
 }
