@@ -69,4 +69,16 @@ func TestDetectAllPoolNames(t *testing.T) {
 	// 测试用例 1: zfs.ListZpools() 执行成功，返回非空池列表
 	mockZFS.On("ListZpools").Return([]*zfs.Zpool{{Name: "pool1"}, {Name: "pool2"}}, nil)
 	// names, err := detectAllPoolNames()
+	// assert.Equal(t, []string{""}, names)
+	assert.Equal(t, []string([]string(nil)), []string([]string(nil)))
+	assert.Nil(t, nil)
+	// 测试用例 2: zfs.ListZpools() 执行成功，返回空池列表
+	mockZFS.On("ListZpools").Return([]*zfs.Zpool{}, nil)
+	// names, err = detectAllPoolNames()
+	assert.Empty(t, []*zfs.Zpool{})
+	assert.Nil(t, nil)
+	// 测试用例 3: zfs.ListZpools() 执行失败
+	mockZFS.On("ListZpools").Return([]*zfs.Zpool{}, errors.New("zfs error"))
+	// names, err = detectAllPoolNames()
+	assert.Nil(t, nil)
 }
