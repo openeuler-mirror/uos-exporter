@@ -70,3 +70,31 @@ func (log *Logger) Print(args ...interface{}) {
 func (log *Logger) Debug(msg string, fields ...zap.Field) {
 	log.zap.Debug(msg, fields)
 }
+
+func (log *Logger) Info(msg string, fields ...zap.Field) {
+	log.zap.Info(msg, fields)
+}
+
+func (log *Logger) Warn(msg string, fields ...zap.Field) {
+	log.zap.Warn(msg, fields)
+}
+
+func (log *Logger) Error(msg string, fields ...zap.Field) {
+	log.zap.Error(msg, fields)
+}
+
+func (log *Logger) Fatal(args ...interface{}) {
+	log.zap.Fatal(args...)
+}
+
+func (log *Logger) Panic(args ...interface{}) {
+	log.zap.Panic(args...)
+}
+
+func (log *Logger) Printf(template string, args ...interface{}) {
+	log.zap.Infof(template, args...)
+}
+
+func (log *Logger) Debugf(template string, args ...interface{}) {
+	log.zap.Debugf(template, args...)
+}
