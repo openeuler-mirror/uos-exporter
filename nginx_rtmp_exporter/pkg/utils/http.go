@@ -6,4 +6,5 @@ import (
 )
 
 func ValidateURI(uri string) error {
+	parsedURL, err := url.ParseRequestURI(uri)
 }
