@@ -31,4 +31,35 @@ func TestGetDefault(t *testing.T) {
 }
 
 func TestCreateConsulClient(t *testing.T) {
+	consulSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/status/leader" {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`"127.0.0.1:8300"`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer consulSrv.Close()
+	validConfig := &api.Config{
+		Address: strings.TrimPrefix(consulSrv.URL, "http://"),
+		Scheme:  "http",
+	}
+	tests := []struct {
+		name        string
+		config      *api.Config
+		wantErr     bool
+		errContains string
+	}{
+		{
+			name:        "nil config",
+			config:      nil,
+			wantErr:     true,
+			errContains: "cannot be nil",
+		},
+		{
+			name:    "valid config",
+			config:  validConfig,
+			wantErr: false,
+		},
+	}
 }
