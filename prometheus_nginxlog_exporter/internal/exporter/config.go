@@ -31,4 +31,9 @@ func init() {
 		Short('c').
 		Default("/etc/uos-exporter/prometheus_nginxlog-exporter.yaml").
 		String()
+	// fmt.Println("Configfile:", *Configfile)  
+}
+
+type Config struct {
+	Logging     logger.Config `yaml:"log"`
 }
