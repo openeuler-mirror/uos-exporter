@@ -36,4 +36,7 @@ func init() {
 
 type Config struct {
 	Logging     logger.Config `yaml:"log"`
+	Address     string        `yaml:"address"`
+	Port        int           `yaml:"port"`
+	MetricsPath string        `yaml:"metricsPath"`
 }
