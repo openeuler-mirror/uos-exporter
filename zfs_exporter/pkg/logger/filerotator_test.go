@@ -23,4 +23,8 @@ func TestFileRotator(t *testing.T) {
 		}
 	}
 	newFiles, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("Failed to read directory: %v", err)
+	}
+	logFiles := false
 }
