@@ -29,4 +29,22 @@ func TestFetchStatData(t *testing.T) {
 			assert.NotNil(t, stat)
 		},
 	)
+	t.Run(
+		"Invalid URL Scheme",
+		func(t *testing.T) {
+			collector.statURL = "http://invalid-url"
+			stat, err := collector.fetchStatData()
+			assert.Error(t, err)
+			assert.Nil(t, stat)
+		},
+	)
+	t.Run(
+		"HTTP Request Failure",
+		func(t *testing.T) {
+			collector.statURL = "https://nonexistent-url"
+			stat, err := collector.fetchStatData()
+			assert.Error(t, err)
+			assert.Nil(t, stat)
+		},
+	)
 }
