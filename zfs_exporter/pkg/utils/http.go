@@ -13,4 +13,5 @@ func ValidateURI(uri string) error {
 	if parsedURL.Scheme != "http" && parsedURL.Scheme != "https" {
 		return fmt.Errorf("unsupported scheme: %s", parsedURL.Scheme)
 	}
+	return nil
 }
