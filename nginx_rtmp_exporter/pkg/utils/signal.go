@@ -11,4 +11,5 @@ import (
 
 func HandleSignals(function func()) {
 	var callback sync.Once
+	sigc := make(chan os.Signal, 1)
 }
