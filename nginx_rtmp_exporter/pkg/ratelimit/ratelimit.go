@@ -37,9 +37,11 @@ func NewRateLimiter(limit time.Duration, chanSize int) (*RateLimiter, error) {
 		limit:  limit,
 		ticker: time.NewTicker(limit),
 	}
+
 	for i := 0; i < chanSize; i++ {
 		rl.tokens <- struct{}{}
 	}
+
 	go rl.startRefreshTokens()
 	return rl, nil
 }
@@ -63,5 +65,24 @@ func (rl *RateLimiter) Get() error {
 		}
 	default:
 		return ErrRateLimited
+	}
+}
+
+func (rl *RateLimiter) Stop() {
+	rl.ticker.Stop()
+	close(rl.tokens)
+	clearChannel(rl.tokens)
+}
+
+func clearChannel(ch chan struct{}) {
+	for {
+		select {
+		case _, ok := <-ch:
+			if !ok {
+				return
+			}
+		default:
+			return
+		}
 	}
 }
