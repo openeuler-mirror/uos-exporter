@@ -207,4 +207,59 @@ func (c *NginxlogCollector) NamespaceStart() {
 		"namespaces": namespaceCount,
 		"duration":   totalDuration.String(),
 	}).Info("All namespace processors started successfully")
+	go c.monitorNamespaceProcessors()
+}
+
+func (c *NginxlogCollector) monitorNamespaceProcessors() {
+	const monitorInterval = 1 * time.Minute
+	ticker := time.NewTicker(monitorInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			activeGoroutines := runtime.NumGoroutine()
+			c.logger.WithFields(map[string]interface{}{
+				"goroutines": activeGoroutines,
+			}).Debug("Namespace processors health check")
+
+			if activeGoroutines > len(c.namespaces)*2+10 {
+				c.logger.WithFields(map[string]interface{}{
+					"goroutines": activeGoroutines,
+				}).Warn("Potential goroutine leak detected")
+			}
+
+		case <-c.stopChan:
+			c.logger.Debug("Stopping namespace processors health monitoring")
+			return
+		}
+	}
+}
+
+func (c *NginxlogCollector) getNamespaceProcessorStatus() map[string]interface{} {
+	status := make(map[string]interface{})
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	status["total_namespaces"] = len(c.namespaces)
+	status["active_goroutines"] = runtime.NumGoroutine()
+	status["last_checked"] = time.Now().Format(time.RFC3339)
+	namespaces := make([]map[string]interface{}, 0, len(c.namespaces))
+	for _, ns := range c.namespaces {
+		nsInfo := map[string]interface{}{
+			"name":       ns.cfg.Name,
+			"processed":  ns.Collection.Metrics.ProcessedCount,
+			"last_error": ns.Collection.LastError,
+		}
+		namespaces = append(namespaces, nsInfo)
+	}
+	status["namespaces"] = namespaces
+	return status
+}
+
+func (c *NginxlogCollector) SignalHandleSet() {
+	sigChan := make(chan os.Signal, 1)
+	signalsToCapture := []os.Signal{
+		os.Interrupt,
+		syscall.SIGTERM,
+		syscall.SIGINT,
+	}
 }
