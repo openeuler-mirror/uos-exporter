@@ -31,4 +31,42 @@ func NewLog(logLevel, logFormat string) (*Logger, error) {
     baseConfig.Encoding = logFormat
     baseConfig.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
     baseConfig.EncoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
+    baseConfig.EncoderConfig.EncodeDuration = zapcore.StringDurationEncoder
+    baseConfig.EncoderConfig.EncodeCaller = zapcore.ShortCallerEncoder
+    options := []zap.Option{
+        zap.AddCaller(),
+        zap.AddCallerSkip(1),
+        zap.AddStacktrace(zapcore.ErrorLevel),
+    }
+    zapLogger, err := baseConfig.Build(options...)
+    if err != nil {
+        return nil, fmt.Errorf("failed to build logger: %w", err)
+    }
+    if zapLogger == nil {
+        return nil, fmt.Errorf("constructed logger is nil")
+    }
+    sugarLogger := zapLogger.Sugar()
+    if sugarLogger == nil {
+        return nil, fmt.Errorf("failed to create sugar logger")
+    }
+    return &Logger{
+        zap: sugarLogger,
+    }, nil
+}
+
+func isValidLogFormat(format string) bool {
+    switch format {
+    case "json", "console":
+        return true
+    default:
+        return false
+    }
+}
+
+func (log *Logger) Print(args ...interface{}) {
+	log.zap.Info(args...)
+}
+
+func (log *Logger) Debug(msg string, fields ...zap.Field) {
+	log.zap.Debug(msg, fields)
 }
