@@ -7,4 +7,5 @@ import (
 )
 
 func LogOutput(format string, a ...any) {
+	fmt.Printf(format, a...)
 }
