@@ -329,4 +329,187 @@ func GetDefaultValue(value, defaultValue string) string {
     }
     // Final sanity check before return
     // (Maintains original behavior while demonstrating validation extension)
+    return resolvedValue
+}
+
+// RegisterConsul registers the exporter instance at Consul
+func (r *ConsulRegistrator) RegisterConsul() error {
+	registration := api.AgentServiceRegistration{
+		ID:      r.serviceID,
+		Address: r.config.Consul.Service.Address,
+		Port:    r.config.Listen.Port,
+		Name:    GetDefaultValue(r.config.Consul.Service.Name, "nginxlog-exporter"),
+		Tags:    r.config.Consul.Service.Tags,
+	}
+	err := r.client.Agent().ServiceRegister(&registration)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// UnregisterConsul deregisters the exporter from Consul again
+func (r *ConsulRegistrator) UnregisterConsul() error {
+	return r.client.Agent().ServiceDeregister(r.serviceID)
+}
+
+func SetupConsul(logger *Logger, cfg *Config, stopChan <-chan bool, stopHandlers *sync.WaitGroup) {
+	registrator, err := NewConsulRegistrator(cfg)
+	if err != nil {
+		logger.Fatal(err)
+	}
+	logger.Info("registering service in Consul")
+	if err = registrator.RegisterConsul(); err != nil {
+		logger.Fatal(err)
+	}
+	go func() {
+		<-stopChan
+		logger.Info("unregistering service in Consul")
+
+		if err := registrator.UnregisterConsul(); err != nil {
+			logger.Errorf("error while unregistering from consul: %s", err.Error())
+		}
+
+		stopHandlers.Done()
+	}()
+	stopHandlers.Add(1)
+}
+
+// func () Collect(ch chan<- prometheus.Metric) error {
+func processNamespace(logger *Logger, nsCfg *NamespaceConfig, metrics *Collection, stopChan <-chan struct{}, stopHandlers *sync.WaitGroup) error {
+	var followers []Follower
+	logParser := NewParser(nsCfg)
+	for _, f := range nsCfg.SourceData.Files {
+		t, err := NewFileFollower(logger, f)
+		if err != nil {
+			logger.Fatal(err)
+		}
+
+		t.OnError(func(err error) {
+			logger.Fatal(err)
+		})
+
+		followers = append(followers, t)
+	}
+	if nsCfg.SourceData.Syslog != nil {
+		slCfg := nsCfg.SourceData.Syslog
+
+		logger.Infof("running Syslog server on address %s", slCfg.ListenAddress)
+		channel, server, closeServer, err := Listen(slCfg.ListenAddress, slCfg.Format)
+		if err != nil {
+			panic(err)
+		}
+
+		stopHandlers.Add(1)
+
+		go func() {
+			<-stopChan
+
+			if err := closeServer(); err != nil {
+				fmt.Printf("error while closing syslog server: %s\n", err.Error())
+			}
+
+			stopHandlers.Done()
+		}()
+
+		for _, f := range slCfg.Tags {
+			t, err := NewSyslogFollower(f, server, channel)
+			if err != nil {
+				logger.Fatal(err)
+			}
+
+			t.OnError(func(err error) {
+				logger.Fatal(err)
+			})
+
+			followers = append(followers, t)
+		}
+	}
+	// determine once if there are any relabeling configurations for only the response counter
+	hasCounterOnlyLabels := false
+	for _, r := range nsCfg.RelabelConfigs {
+		if r.OnlyCounter {
+			hasCounterOnlyLabels = true
+			break
+		}
+	}
+	errs := make(chan error)
+	defer close(errs)
+	for _, follower := range followers {
+		go func(f Follower) {
+			if err := processSource(logger, nsCfg, f, logParser, metrics, hasCounterOnlyLabels); err != nil {
+				errs <- err
+			}
+		}(follower)
+	}
+	return <-errs
+}
+
+func processSource(logger *Logger, nsCfg *NamespaceConfig, t Follower, parser Parser, metrics *Collection, hasCounterOnlyLabels bool) error {
+	relabelings := NewRelabelings(nsCfg.RelabelConfigs)
+	relabelings = append(relabelings, DefaultRelabelings...)
+	relabelings = UniqueRelabelings(relabelings)
+	staticLabelValues := nsCfg.OrderedLabelValues
+	totalLabelCount := len(staticLabelValues) + len(relabelings)
+	relabelLabelOffset := len(staticLabelValues)
+	if totalLabelCount > maxStaticLabels {
+		return errors.Errorf("configured label count exceeds the maximum count of %d", maxStaticLabels)
+	}
+	labelValues := make([]string, totalLabelCount)
+	copy(labelValues, staticLabelValues)
+	for line := range t.Lines() {
+		if nsCfg.PrintLog {
+			fmt.Println(line)
+		}
+
+		fields, err := parser.ParseString(line)
+		if err != nil {
+			logger.Errorf("error while parsing line '%s': %s", line, err)
+			metrics.ParseErrorsTotal.Inc()
+			metrics.LastError = err
+			continue
+		}
+
+		for i := range relabelings {
+			if str, ok := fields[relabelings[i].SourceValue]; ok {
+				mapped, err := relabelings[i].Map(str)
+				if err == nil {
+					labelValues[i+relabelLabelOffset] = mapped
+					metrics.LastError = err
+				}
+			}
+		}
+
+		var notCounterValues []string
+		if hasCounterOnlyLabels {
+			notCounterValues = StripOnlyCounterValues(labelValues, relabelings)
+		} else {
+			notCounterValues = labelValues
+		}
+
+		metrics.CountTotal.WithLabelValues(labelValues...).Inc()
+
+		if v, ok := observeMetrics(logger, fields, "body_bytes_sent", floatFromFields, metrics.ParseErrorsTotal); ok {
+			metrics.ResponseBytesTotal.WithLabelValues(notCounterValues...).Add(v)
+		}
+
+		if v, ok := observeMetrics(logger, fields, "request_length", floatFromFields, metrics.ParseErrorsTotal); ok {
+			metrics.RequestBytesTotal.WithLabelValues(notCounterValues...).Add(v)
+		}
+
+		if v, ok := observeMetrics(logger, fields, "upstream_response_time", floatFromFieldsMulti, metrics.ParseErrorsTotal); ok {
+			metrics.UpstreamSeconds.WithLabelValues(notCounterValues...).Observe(v)
+			metrics.UpstreamSecondsHist.WithLabelValues(notCounterValues...).Observe(v)
+		}
+
+		if v, ok := observeMetrics(logger, fields, "upstream_connect_time", floatFromFieldsMulti, metrics.ParseErrorsTotal); ok {
+			metrics.UpstreamConnectSeconds.WithLabelValues(notCounterValues...).Observe(v)
+			metrics.UpstreamConnectSecondsHist.WithLabelValues(notCounterValues...).Observe(v)
+		}
+
+		if v, ok := observeMetrics(logger, fields, "request_time", floatFromFields, metrics.ParseErrorsTotal); ok {
+			metrics.ResponseSeconds.WithLabelValues(notCounterValues...).Observe(v)
+			metrics.ResponseSecondsHist.WithLabelValues(notCounterValues...).Observe(v)
+		}
+	}
 }
