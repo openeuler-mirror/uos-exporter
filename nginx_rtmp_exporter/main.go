@@ -6,4 +6,5 @@ import (
 )
 
 var (
+	Name    = "nginx_rtmp_exporter"
 )
