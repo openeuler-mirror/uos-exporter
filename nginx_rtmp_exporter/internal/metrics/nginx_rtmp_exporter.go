@@ -162,4 +162,113 @@ func (c *NginxRtmpCollector) Collect(ch chan<- prometheus.Metric) {
 	// }
 	// 读取 rtmp_stat 数据
 	data, err := c.fetchStatData()
+	if err != nil {
+		fmt.Printf(
+			"Error fetching NGINX-RTMP status: %v\n",
+			err,
+		)
+		return
+	}
+	// 更新 Prometheus 指标
+	c.metrics["uptime"].collect(
+		ch,
+		float64(data.Uptime),
+		nil,
+	)
+	c.metrics["naccepted"].collect(
+		ch,
+		float64(data.Naccepted),
+		nil,
+	)
+	c.metrics["bw_in"].collect(
+		ch,
+		float64(data.BwIn),
+		nil,
+	)
+	c.metrics["bytes_in"].collect(
+		ch,
+		float64(data.BytesIn),
+		nil,
+	)
+	c.metrics["bw_out"].collect(
+		ch,
+		float64(data.BwOut),
+		nil,
+	)
+	c.metrics["bytes_out"].collect(
+		ch,
+		float64(data.BytesOut),
+		nil,
+	)
+	for _, server := range data.Server {
+		for _, app := range server.Application {
+			for _, stream := range app.Active {
+				// 设置客户端数量
+				labels := []string{app.Name, stream.Name}
+				c.metrics["clients"].collect(
+					ch,
+					float64(len(stream.Clients)),
+					labels,
+				)
+
+				// 设置流带宽
+				c.metrics["stream_bandwidth"].collect(
+					ch,
+					float64(stream.BwIn),
+					append(labels, "in"),
+				)
+				c.metrics["stream_bandwidth"].collect(
+					ch,
+					float64(stream.BwOut),
+					append(labels, "out"),
+				)
+				c.metrics["stream_bandwidth"].collect(
+					ch,
+					float64(stream.BwAudio),
+					append(labels, "audio"),
+				)
+				c.metrics["stream_bandwidth"].collect(
+					ch,
+					float64(stream.BwVideo),
+					append(labels, "video"),
+				)
+			}
+		}
+	}
+}
+
+// fetchStatData 从 /stat 页面获取数据
+func (c *NginxRtmpCollector) fetchStatData() (*RtmpStat, error) {
+	// 确保使用 HTTPS
+	if !strings.HasPrefix(c.statURL, "https://") {
+		logrus.Warn("statURL must use HTTPS")
+		// // return nil, fmt.Errorf(
+		// 	"statURL must use HTTPS: %s",
+		// 	c.statURL,
+		// )
+	}
+	// 创建带有超时的 HTTP 客户端
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+	}
+	// 执行 HTTP 请求
+	resp, err := client.Get(c.statURL)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"failed to fetch stat data from %s: %v",
+			c.statURL,
+			err,
+		)
+	}
+	defer resp.Body.Close()
+	// 检查响应状态码
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf(
+			"unexpected status code from %s: %d",
+			c.statURL,
+			resp.StatusCode,
+		)
+	}
+	// 读取响应体
+	body, err := io.ReadAll(resp.Body)
 }
