@@ -167,3 +167,177 @@ func NewForNamespace(cfg *NamespaceConfig) *NamespaceMetrics {
 func (m *NamespaceMetrics) Gatherer() prometheus.Gatherer {
 	return m.registry
 }
+
+func (c *Collection) MustRegister(r *prometheus.Registry) {
+	r.MustRegister(c.CountTotal)
+	r.MustRegister(c.RequestBytesTotal)
+	r.MustRegister(c.ResponseBytesTotal)
+	r.MustRegister(c.UpstreamSeconds)
+	r.MustRegister(c.UpstreamSecondsHist)
+	r.MustRegister(c.UpstreamConnectSeconds)
+	r.MustRegister(c.UpstreamConnectSecondsHist)
+	r.MustRegister(c.ResponseSeconds)
+	r.MustRegister(c.ResponseSecondsHist)
+	r.MustRegister(c.ParseErrorsTotal)
+}
+
+// Init initializes a metrics struct
+func (m *Collection) Init(cfg *NamespaceConfig) {
+	cfg.MustCompile()
+	labels := cfg.OrderedLabelNames
+	counterLabels := labels
+	relabelings := NewRelabelings(cfg.RelabelConfigs)
+	relabelings = append(relabelings, DefaultRelabelings...)
+	relabelings = UniqueRelabelings(relabelings)
+	for _, r := range relabelings {
+		if !r.OnlyCounter {
+			labels = append(labels, r.TargetLabel)
+		}
+		counterLabels = append(counterLabels, r.TargetLabel)
+	}
+	m.CountTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_response_count_total",
+		Help:        "Amount of processed HTTP requests",
+	}, counterLabels)
+	m.ResponseBytesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_response_size_bytes",
+		Help:        "Total amount of transferred bytes",
+	}, labels)
+	m.RequestBytesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_request_size_bytes",
+		Help:        "Total amount of received bytes",
+	}, labels)
+	m.UpstreamSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_upstream_time_seconds",
+		Help:        "Time needed by upstream servers to handle requests",
+		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
+	}, labels)
+	m.UpstreamSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_upstream_time_seconds_hist",
+		Help:        "Time needed by upstream servers to handle requests",
+		Buckets:     cfg.HistogramBuckets,
+	}, labels)
+	m.UpstreamConnectSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_upstream_connect_time_seconds",
+		Help:        "Time needed to connect to upstream servers",
+		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
+	}, labels)
+	m.UpstreamConnectSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_upstream_connect_time_seconds_hist",
+		Help:        "Time needed to connect to upstream servers",
+		Buckets:     cfg.HistogramBuckets,
+	}, labels)
+	m.ResponseSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_response_time_seconds",
+		Help:        "Time needed by NGINX to handle requests",
+		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
+	}, labels)
+	m.ResponseSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "http_response_time_seconds_hist",
+		Help:        "Time needed by NGINX to handle requests",
+		Buckets:     cfg.HistogramBuckets,
+	}, labels)
+	m.ParseErrorsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Namespace:   cfg.NamespacePrefix,
+		ConstLabels: cfg.NamespaceLabels,
+		Name:        "parse_errors_total",
+		Help:        "Total number of log file lines that could not be parsed",
+	})
+}
+
+// // SetupCPUProfiling starts CPU profiling if an outputFile is specified
+// func SetupCPUProfiling(outputFile string, stopChan <-chan bool, stopHandlers *sync.WaitGroup) {
+// 	if outputFile == "" {
+// 		return
+// 	}
+
+// 	f, err := os.Create(outputFile)
+// 	if err != nil {
+// 		panic(err)
+// 	}
+
+// 	fmt.Printf("writing CPU profile to file %s\n", outputFile)
+
+// 	if err := pprof.StartCPUProfile(f); err != nil {
+// 		panic(err)
+// 	}
+
+// 	stopHandlers.Add(1)
+
+// 	go func() {
+// 		<-stopChan
+
+// 		fmt.Printf("stopping CPU profiling...\n")
+// 		pprof.StopCPUProfile()
+
+// 		stopHandlers.Done()
+// 	}()
+// }
+
+// SetupMemoryProfiling starts memory profiling if an outputFile is specified
+// func SetupMemoryProfiling(outputFile string, stopChan <-chan bool, stopHandlers *sync.WaitGroup) {
+// 	if outputFile == "" {
+// 		return
+// 	}
+
+// 	runtime.MemProfileRate = 1
+// 	stopHandlers.Add(1)
+
+// 	go func() {
+// 		<-stopChan
+
+// 		f, err := os.Create(outputFile)
+// 		if err != nil {
+// 			panic(err)
+// 		}
+
+// 		fmt.Printf("writing memory profile to file %s\n", outputFile)
+
+// 		runtime.GC()
+// 		if err := pprof.WriteHeapProfile(f); err != nil {
+// 			panic(err)
+// 		}
+
+// 		f.Close()
+// 		stopHandlers.Done()
+// 	}()
+// }
+
+// NewTextParser returns a new text parser.
+func NewTextParser(format string) *TextParser {
+	return &TextParser{
+		parser: gonx.NewParser(format),
+	}
+}
+
+// ParseString implements the Parser interface.
+func (t *TextParser) ParseString(line string) (map[string]string, error) {
+	entry, err := t.parser.ParseString(line)
+	if err != nil {
+		return nil, fmt.Errorf("text log parsing err: %w", err)
+	}
+	return entry.Fields(), nil
+}
+
+// NewJsonParser returns a new json parser.
+func NewJsonParser() *JsonParser {
+	return &JsonParser{}
+}
