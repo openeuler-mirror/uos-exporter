@@ -98,3 +98,35 @@ func (log *Logger) Printf(template string, args ...interface{}) {
 func (log *Logger) Debugf(template string, args ...interface{}) {
 	log.zap.Debugf(template, args...)
 }
+func (log *Logger) Infof(template string, args ...interface{}) {
+	log.zap.Infof(template, args...)
+}
+
+func (log *Logger) Warnf(template string, args ...interface{}) {
+	log.zap.Warnf(template, args...)
+}
+
+func (log *Logger) Errorf(template string, args ...interface{}) {
+	log.zap.Errorf(template, args...)
+}
+
+func (log *Logger) Fatalf(template string, args ...interface{}) {
+	log.zap.Fatalf(template, args...)
+}
+
+func (log *Logger) Panicf(template string, args ...interface{}) {
+	log.zap.Panicf(template, args...)
+}
+
+func (log *Logger) WithFields(fields Fields) *Logger {
+    if len(fields) == 0 {
+        return log
+    }
+    args := make([]interface{}, 0, len(fields)*2)
+    for k, v := range fields {
+        args = append(args, k, v)
+    }
+    return &Logger{
+        zap: log.zap.With(args...),
+	}
+}
