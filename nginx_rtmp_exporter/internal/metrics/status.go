@@ -13,4 +13,8 @@ func init() {
 }
 
 type Status struct {
+	*baseMetrics
+}
+
+func NewStatus(fqname, help string, labels []string) *Status {
 }
