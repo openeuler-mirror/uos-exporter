@@ -7,4 +7,10 @@ type favicon struct {
 }
 
 func NewFavicon() *favicon {
+	return &favicon{
+		body: faviconBodys,
+	}
+}
+
+func (f *favicon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
