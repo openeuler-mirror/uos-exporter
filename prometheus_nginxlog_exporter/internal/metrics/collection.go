@@ -341,3 +341,105 @@ func (t *TextParser) ParseString(line string) (map[string]string, error) {
 func NewJsonParser() *JsonParser {
 	return &JsonParser{}
 }
+
+// ParseString implements the Parser interface.
+// The value in the map is not necessarily a string, so it needs to be converted.
+func (j *JsonParser) ParseString(line string) (map[string]string, error) {
+	var parsed map[string]interface{}
+	err := json.Unmarshal([]byte(line), &parsed)
+	if err != nil {
+		return nil, fmt.Errorf("json log parsing err: %w", err)
+	}
+	fields := make(map[string]string, len(parsed))
+	for k, v := range parsed {
+		if s, ok := v.(string); ok {
+			fields[k] = s
+		} else {
+			fields[k] = fmt.Sprintf("%v", v)
+		}
+	}
+	return fields, nil
+}
+
+// NewParser returns a Parser with the given config.NamespaceConfig.
+func NewParser(nsCfg *NamespaceConfig) Parser {
+	switch nsCfg.Parser {
+	case "text":
+		return NewTextParser(nsCfg.Format)
+		// return textparser.NewTextParser(nsCfg.Format)
+	case "json":
+		return NewJsonParser()
+		// return jsonparser.NewJsonParser()
+	default:
+		return NewTextParser(nsCfg.Format)
+		// return textparser.NewTextParser(nsCfg.Format)
+	}
+}
+
+// NewRelabelings creates a new set of relabelling runners from a list of
+// configurations (which are typically read from the config file)
+func NewRelabelings(cfgs []RelabelConfig) []*Relabeling {
+	r := make([]*Relabeling, len(cfgs))
+	for i := range cfgs {
+		r[i] = NewRelabeling(&cfgs[i])
+	}
+	return r
+}
+
+// NewRelabeling creates a single new relabelling runner
+func NewRelabeling(cfg *RelabelConfig) *Relabeling {
+	return &Relabeling{*cfg}
+}
+
+func UniqueRelabelings(relabelings []*Relabeling) []*Relabeling {
+	if len(relabelings) == 0 {
+		return nil
+	}
+	ctx := &processContext{
+		config:     defaultDeduplicationConfig,
+		seenLabels: make(labelRegistry),
+		result:     make([]*Relabeling, 0, len(relabelings)),
+	}
+	processRelabelings(relabelings, ctx)
+	return optimizeResultSlice(ctx.result)
+}
+
+func processRelabelings(entries []*Relabeling, ctx *processContext) {
+	for _, entry := range entries {
+		processSingleEntry(entry, ctx)
+	}
+}
+
+func processSingleEntry(entry *Relabeling, ctx *processContext) {
+	if entry == nil {
+		return
+	}
+	labelKey := normalizeLabelKey(entry.TargetLabel, ctx.config)
+	if isLabelRegistered(labelKey, ctx) {
+		return
+	}
+	registerLabel(labelKey, ctx)
+	ctx.result = append(ctx.result, entry)
+}
+
+func normalizeLabelKey(key string, config *DeduplicationConfig) string {
+	if !config.CaseSensitive {
+		return strings.ToLower(key)
+	}
+	return key
+}
+
+func isLabelRegistered(key string, ctx *processContext) bool {
+	_, exists := ctx.seenLabels[key]
+	return exists
+}
+
+func registerLabel(key string, ctx *processContext) {
+	ctx.seenLabels[key] = struct{}{}
+}
+
+func optimizeResultSlice(s []*Relabeling) []*Relabeling {
+	if len(s) == cap(s) {
+		return s
+	}
+}
