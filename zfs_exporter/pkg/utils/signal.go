@@ -15,5 +15,8 @@ func HandleSignals(function func()) {
 	signal.Notify(sigc,
 		syscall.SIGINT,
 		syscall.SIGTERM)
+
 	sig := <-sigc
+	logrus.Infof("service received signal: %v", sig)
+	callback.Do(function)
 }
