@@ -70,6 +70,7 @@ type Follower interface {
 
 type followerImpl struct {
 	logger *Logger
+
 	filename string
 	t        *tail.Tail
 	line     chan string
@@ -78,6 +79,7 @@ type followerImpl struct {
 type syslogFollower struct {
 	tag  string
 	line chan string
+
 	channel syslog.LogPartsChannel
 	server  *syslog.Server
 }
@@ -104,6 +106,7 @@ type Collection struct {
 type NamespaceMetrics struct {
 	cfg      *NamespaceConfig
 	registry *prometheus.Registry
+
 	Collection
 }
 
@@ -161,6 +164,7 @@ func NewForNamespace(cfg *NamespaceConfig) *NamespaceMetrics {
 	}
 	m.Init(cfg)
 	m.MustRegister(m.registry)
+
 	return m
 }
 
@@ -184,35 +188,42 @@ func (c *Collection) MustRegister(r *prometheus.Registry) {
 // Init initializes a metrics struct
 func (m *Collection) Init(cfg *NamespaceConfig) {
 	cfg.MustCompile()
+
 	labels := cfg.OrderedLabelNames
 	counterLabels := labels
+
 	relabelings := NewRelabelings(cfg.RelabelConfigs)
 	relabelings = append(relabelings, DefaultRelabelings...)
 	relabelings = UniqueRelabelings(relabelings)
+
 	for _, r := range relabelings {
 		if !r.OnlyCounter {
 			labels = append(labels, r.TargetLabel)
 		}
 		counterLabels = append(counterLabels, r.TargetLabel)
 	}
+
 	m.CountTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
 		Name:        "http_response_count_total",
 		Help:        "Amount of processed HTTP requests",
 	}, counterLabels)
+
 	m.ResponseBytesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
 		Name:        "http_response_size_bytes",
 		Help:        "Total amount of transferred bytes",
 	}, labels)
+
 	m.RequestBytesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
 		Name:        "http_request_size_bytes",
 		Help:        "Total amount of received bytes",
 	}, labels)
+
 	m.UpstreamSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -220,6 +231,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed by upstream servers to handle requests",
 		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
 	}, labels)
+
 	m.UpstreamSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -227,6 +239,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed by upstream servers to handle requests",
 		Buckets:     cfg.HistogramBuckets,
 	}, labels)
+
 	m.UpstreamConnectSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -234,6 +247,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed to connect to upstream servers",
 		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
 	}, labels)
+
 	m.UpstreamConnectSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -241,6 +255,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed to connect to upstream servers",
 		Buckets:     cfg.HistogramBuckets,
 	}, labels)
+
 	m.ResponseSeconds = prometheus.NewSummaryVec(prometheus.SummaryOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -248,6 +263,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed by NGINX to handle requests",
 		Objectives:  map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.99: 0.001},
 	}, labels)
+
 	m.ResponseSecondsHist = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -255,6 +271,7 @@ func (m *Collection) Init(cfg *NamespaceConfig) {
 		Help:        "Time needed by NGINX to handle requests",
 		Buckets:     cfg.HistogramBuckets,
 	}, labels)
+
 	m.ParseErrorsTotal = prometheus.NewCounter(prometheus.CounterOpts{
 		Namespace:   cfg.NamespacePrefix,
 		ConstLabels: cfg.NamespaceLabels,
@@ -334,6 +351,7 @@ func (t *TextParser) ParseString(line string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("text log parsing err: %w", err)
 	}
+
 	return entry.Fields(), nil
 }
 
@@ -350,6 +368,7 @@ func (j *JsonParser) ParseString(line string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("json log parsing err: %w", err)
 	}
+
 	fields := make(map[string]string, len(parsed))
 	for k, v := range parsed {
 		if s, ok := v.(string); ok {
@@ -380,9 +399,11 @@ func NewParser(nsCfg *NamespaceConfig) Parser {
 // configurations (which are typically read from the config file)
 func NewRelabelings(cfgs []RelabelConfig) []*Relabeling {
 	r := make([]*Relabeling, len(cfgs))
+
 	for i := range cfgs {
 		r[i] = NewRelabeling(&cfgs[i])
 	}
+
 	return r
 }
 
@@ -395,12 +416,15 @@ func UniqueRelabelings(relabelings []*Relabeling) []*Relabeling {
 	if len(relabelings) == 0 {
 		return nil
 	}
+
 	ctx := &processContext{
 		config:     defaultDeduplicationConfig,
 		seenLabels: make(labelRegistry),
 		result:     make([]*Relabeling, 0, len(relabelings)),
 	}
+
 	processRelabelings(relabelings, ctx)
+
 	return optimizeResultSlice(ctx.result)
 }
 
@@ -414,10 +438,13 @@ func processSingleEntry(entry *Relabeling, ctx *processContext) {
 	if entry == nil {
 		return
 	}
+
 	labelKey := normalizeLabelKey(entry.TargetLabel, ctx.config)
+
 	if isLabelRegistered(labelKey, ctx) {
 		return
 	}
+
 	registerLabel(labelKey, ctx)
 	ctx.result = append(ctx.result, entry)
 }
@@ -442,4 +469,158 @@ func optimizeResultSlice(s []*Relabeling) []*Relabeling {
 	if len(s) == cap(s) {
 		return s
 	}
+	optimized := make([]*Relabeling, len(s))
+	copy(optimized, s)
+	return optimized
+}
+
+// StripOnlyCounterValues strips all values that are associated to relabelings only intended for the request counter
+func StripOnlyCounterValues(values []string, relabelings []*Relabeling) []string {
+	result := make([]string, 0, len(values))
+	offset := len(values) - len(relabelings)
+	for i := range values {
+		if i >= offset && relabelings[i-offset].OnlyCounter {
+			// skip if relabeling and only enabled for counter
+			continue
+		}
+		result = append(result, values[i])
+	}
+	return result
+}
+
+// Map maps a sourceValue from the access log line according to the relabeling
+// config (matching against whitelists, regular expressions etc.)
+func (r *Relabeling) Map(sourceValue string) (string, error) {
+	if r.Split > 0 {
+		separator := r.Separator
+		if separator == "" {
+			separator = " "
+		}
+
+		values := strings.Split(sourceValue, separator)
+
+		if len(values) >= r.Split {
+			sourceValue = values[r.Split-1]
+		} else {
+			sourceValue = ""
+		}
+	}
+
+	if r.WhitelistExists {
+		if _, ok := r.WhitelistMap[sourceValue]; ok {
+			return sourceValue, nil
+		}
+
+		return "other", nil
+	}
+
+	if len(r.Matches) > 0 {
+		replacement := ""
+		for i := range r.Matches {
+			if r.Matches[i].CompiledRegexp.MatchString(sourceValue) {
+				replacement = r.Matches[i].CompiledRegexp.ReplaceAllString(sourceValue, r.Matches[i].Replacement)
+				break
+			}
+		}
+		sourceValue = replacement
+	}
+
+	return sourceValue, nil
+}
+
+// NewSyslogFollower builds a new syslog follower from a previously constructed
+// syslog server & channel
+func NewSyslogFollower(tag string, server *syslog.Server, channel syslog.LogPartsChannel) (Follower, error) {
+	s := &syslogFollower{
+		tag:     tag,
+		channel: channel,
+		line:    make(chan string),
+		server:  server,
+	}
+	return s, nil
+}
+
+func (s *syslogFollower) OnError(cb func(error)) {
+	go func() {
+		err := s.server.GetLastError()
+		if err != nil {
+			cb(err)
+		}
+	}()
+}
+
+func (s *syslogFollower) Lines() chan string {
+	go func() {
+		for line := range s.channel {
+			if _, ok := line["tag"].(string); !ok {
+				continue
+			}
+
+			if line["tag"].(string) == s.tag {
+				s.line <- line["content"].(string)
+			}
+		}
+	}()
+	return s.line
+}
+
+// NewFileFollower creates a new Follower instance for a given file (given by name)
+func NewFileFollower(logger *Logger, filename string) (Follower, error) {
+	f := &followerImpl{
+		filename: filename,
+		line:     make(chan string),
+		logger:   logger,
+	}
+
+	if err := f.start(); err != nil {
+		return nil, err
+	}
+
+	return f, nil
+}
+
+func (f *followerImpl) start() error {
+	var seekInfo *tail.SeekInfo
+
+	_, err := os.Stat(f.filename)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+	} else {
+		seekInfo = &tail.SeekInfo{Offset: 0, Whence: io.SeekEnd}
+	}
+
+	t, err := tail.TailFile(f.filename, tail.Config{
+		Follow:   true,
+		ReOpen:   true,
+		Poll:     true,
+		Location: seekInfo,
+		Logger:   f.logger,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	f.t = t
+	return nil
+}
+
+func (f *followerImpl) OnError(cb func(error)) {
+	go func() {
+		err := f.t.Wait()
+		if err != nil {
+			cb(err)
+		}
+	}()
+}
+
+func (f *followerImpl) Lines() chan string {
+	go func() {
+		for n := range f.t.Lines {
+			f.line <- n.Text
+		}
+	}()
+	return f.line
 }
