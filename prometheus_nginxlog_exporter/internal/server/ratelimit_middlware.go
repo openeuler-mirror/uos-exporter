@@ -9,4 +9,9 @@ import (
 
 var (
 	rateLimitInterval *time.Duration
+	rateLimitSize     *int
+	UseRatelimit      *bool
 )
+
+func init() {
+}
