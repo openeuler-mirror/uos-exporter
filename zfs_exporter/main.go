@@ -11,4 +11,5 @@ var (
 )
 
 func main() {
+	err := Run(Name, Version)
 }
