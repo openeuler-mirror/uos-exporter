@@ -20,6 +20,7 @@ import (
 type FileFormat int
 
 const (
+	// TypeHCL describes the HCL (Hashicorp configuration language) file format
 	TypeHCL FileFormat = iota
 	// TypeYAML describes the YAML file format
 	TypeYAML
@@ -39,10 +40,13 @@ type StartupFlags struct {
 	MetricsEndpoint            string
 	VerifyConfig               bool
 	Version                    bool
+
 	LogLevel  string
 	LogFormat string
+
 	CPUProfile string
 	MemProfile string
+
 	MaxWorkers               int
 	BufferSize               int
 	EnableTLS                bool
@@ -85,6 +89,7 @@ type Config struct {
 	Consul                     *ConsulConfig
 	Namespaces                 []NamespaceConfig `hcl:"namespace"`
 	EnableExperimentalFeatures bool              `hcl:"enable_experimental" yaml:"enable_experimental"`
+
 	// In YAML, the EnableExperimentalFeatures property was originally set by the
 	// "enableexperimentalfeatures" property (although documented as "enable_experimental").
 	// This property is here for enabling the config to behave as documented, while keeping BC.
@@ -123,11 +128,13 @@ func (c *Config) StabilityWarnings() error {
 	if c.EnableExperimentalFeatures || c.EnableExperimentalFeaturesOld {
 		return nil
 	}
+
 	for i := range c.Namespaces {
 		if err := c.Namespaces[i].StabilityWarnings(); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -137,6 +144,7 @@ func (l *ListenConfig) MetricsEndpointOrDefault() string {
 	if l.MetricsEndpoint == "" {
 		return "/metrics"
 	}
+
 	return l.MetricsEndpoint
 }
 
@@ -150,6 +158,7 @@ type RelabelConfig struct {
 	Split       int                 `hcl:"split"`
 	Separator   string              `hcl:"separator"`
 	OnlyCounter bool                `hcl:"only_counter" yaml:"only_counter"`
+
 	WhitelistExists bool
 	WhitelistMap    map[string]interface{}
 }
@@ -158,6 +167,7 @@ type RelabelConfig struct {
 type RelabelValueMatch struct {
 	RegexpString string `hcl:",key" yaml:"regexp"`
 	Replacement  string `hcl:"replacement"`
+
 	CompiledRegexp *regexp.Regexp
 }
 
@@ -165,9 +175,11 @@ type RelabelValueMatch struct {
 func (c *RelabelConfig) Compile() error {
 	c.WhitelistMap = make(map[string]interface{})
 	c.WhitelistExists = len(c.Whitelist) > 0
+
 	for i := range c.Whitelist {
 		c.WhitelistMap[c.Whitelist[i]] = nil
 	}
+
 	for i := range c.Matches {
 		if c.Matches[i].RegexpString != "" {
 			r, err := regexp.Compile(c.Matches[i].RegexpString)
@@ -178,18 +190,22 @@ func (c *RelabelConfig) Compile() error {
 			c.Matches[i].CompiledRegexp = r
 		}
 	}
+
 	return nil
 }
 
 // NamespaceConfig is a struct describing single metric namespaces
 type NamespaceConfig struct {
 	Name string `hcl:",key"`
+
 	NamespaceLabelName string `hcl:"namespace_label" yaml:"namespace_label"`
 	NamespaceLabels    map[string]string
+
 	MetricsOverride *struct {
 		Prefix string `hcl:"prefix" yaml:"prefix"`
 	} `hcl:"metrics_override" yaml:"metrics_override"`
 	NamespacePrefix string
+
 	SourceFiles      []string          `hcl:"source_files" yaml:"source_files"`
 	SourceData       SourceData        `hcl:"source" yaml:"source"`
 	Parser           string            `hcl:"parser" yaml:"parser"`
@@ -197,7 +213,9 @@ type NamespaceConfig struct {
 	Labels           map[string]string `hcl:"labels" yaml:"labels"`
 	RelabelConfigs   []RelabelConfig   `hcl:"relabel" yaml:"relabel_configs"`
 	HistogramBuckets []float64         `hcl:"histogram_buckets" yaml:"histogram_buckets"`
+
 	PrintLog bool `hcl:"print_log" yaml:"print_log"`
+
 	OrderedLabelNames  []string
 	OrderedLabelValues []string
 }
@@ -227,6 +245,7 @@ func (c *NamespaceConfig) DeprecationWarnings() error {
 	if len(c.SourceFiles) > 0 {
 		return errors.New("you are using the 'source_files' configuration parameter")
 	}
+
 	return nil
 }
 
@@ -285,11 +304,13 @@ func (c *NamespaceConfig) Compile() error {
 		c.NamespaceLabels = make(map[string]string)
 		c.NamespaceLabels[c.NamespaceLabelName] = c.Name
 	}
+
 	c.OrderLabels()
 	c.NamespacePrefix = c.Name
 	if c.MetricsOverride != nil {
 		c.NamespacePrefix = c.MetricsOverride.Prefix
 	}
+
 	return nil
 }
 
@@ -297,13 +318,17 @@ func (c *NamespaceConfig) Compile() error {
 func (c *NamespaceConfig) OrderLabels() {
 	keys := make([]string, 0, len(c.Labels))
 	values := make([]string, len(c.Labels))
+
 	for k := range c.Labels {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
+
 	for i, k := range keys {
 		values[i] = c.Labels[k]
 	}
+
 	c.OrderedLabelNames = keys
 	c.OrderedLabelValues = values
 }
@@ -336,7 +361,9 @@ func LoadConfigFile(logger *Logger, config *Config, filename string) error {
 	if err != nil {
 		return err
 	}
+
 	defer reader.Close()
+
 	if strings.HasSuffix(filename, ".hcl") {
 		typ = TypeHCL
 	} else if strings.HasSuffix(filename, ".yaml") || strings.HasSuffix(filename, ".yml") {
@@ -344,12 +371,14 @@ func LoadConfigFile(logger *Logger, config *Config, filename string) error {
 	} else {
 		return fmt.Errorf("config file '%s' has unsupported file type", filename)
 	}
+
 	return LoadConfigStream(logger, config, reader, typ)
 }
 
 // LoadConfigStream fills a configuration object (passed as parameter) with
 // values read from a Reader interface (passed as parameter).
 func LoadConfigStream(logger *Logger, config *Config, stream io.Reader, typ FileFormat) error {
+
 	if logger == nil {
 		return fmt.Errorf("logger cannot be nil")
 	}
@@ -359,9 +388,11 @@ func LoadConfigStream(logger *Logger, config *Config, stream io.Reader, typ File
 	if stream == nil {
 		return fmt.Errorf("stream reader cannot be nil")
 	}
+
 	logger.Debug("Starting configuration loading process",
 		zap.String("file_format", typ.String()),
 	)
+
 	var loadErr error
 	switch typ {
 	case TypeHCL:
@@ -389,15 +420,18 @@ func LoadConfigStream(logger *Logger, config *Config, stream io.Reader, typ File
 		logger.Error(errMsg)
 		return fmt.Errorf(errMsg)
 	}
+
 	if err := validateConfigStructure(config); err != nil {
 		logger.Error("Configuration structure validation failed",
 			zap.Error(err),
 		)
 		return fmt.Errorf("configuration structure invalid: %w", err)
 	}
+
 	logger.Debug("Processing configuration namespaces",
 		zap.Int("namespace_count", len(config.Namespaces)),
 	)
+
 	for i := range config.Namespaces {
 		ns := &config.Namespaces[i]
 
@@ -429,10 +463,12 @@ func LoadConfigStream(logger *Logger, config *Config, stream io.Reader, typ File
 			return fmt.Errorf("namespace %s validation failed: %w", ns.Name, err)
 		}
 	}
+
 	logger.Info("Configuration loaded successfully",
 		zap.String("file_format", typ.String()),
 		zap.Int("namespace_count", len(config.Namespaces)),
 	)
+
 	return nil
 }
 
@@ -441,4 +477,147 @@ func validateConfigStructure(config *Config) error {
 		return fmt.Errorf("config is nil")
 	}
 	return nil
+}
+
+func validateNamespace(ns *NamespaceConfig) error {
+	if ns == nil {
+		return fmt.Errorf("namespace is nil")
+	}
+	if ns.Name == "" {
+		return fmt.Errorf("namespace name cannot be empty")
+	}
+
+	return nil
+}
+
+func LoadConfigFlagsInfo(config *Config, flags *StartupFlags) error {
+
+	config.Listen = ListenConfig{
+		Port:            flags.ListenPort,
+		Address:         flags.ListenAddress,
+		MetricsEndpoint: flags.MetricsEndpoint,
+	}
+
+	config.Namespaces = []NamespaceConfig{
+		{
+			Format: flags.Format,
+			Parser: flags.Parser,
+			Name:   flags.Namespace,
+			SourceData: SourceData{
+				Files: flags.Filenames,
+			},
+		},
+	}
+
+	return nil
+}
+
+func LoadConfigHCL(config *Config, file io.Reader) error {
+
+	if config == nil {
+		return fmt.Errorf("config parameter cannot be nil")
+	}
+	if file == nil {
+		return fmt.Errorf("file reader cannot be nil")
+	}
+
+	buf, err := io.ReadAll(file)
+	if err != nil {
+		return fmt.Errorf("failed to read config file: %w", err)
+	}
+
+	if len(buf) == 0 {
+		return fmt.Errorf("config file is empty")
+	}
+
+	hclText := string(buf)
+	if hclText == "" {
+		return fmt.Errorf("failed to convert file content to string")
+	}
+
+	if !isValidHCL(hclText) {
+		return fmt.Errorf("invalid HCL syntax in config file")
+	}
+
+	if err := hcl.Decode(config, hclText); err != nil {
+		return fmt.Errorf("failed to decode HCL config: %w", err)
+	}
+
+	if err := validateConfig(config); err != nil {
+		return fmt.Errorf("config validation failed: %w", err)
+	}
+
+	return nil
+}
+
+func isValidHCL(hclText string) bool {
+	return strings.Contains(hclText, "=") ||
+		strings.Contains(hclText, "{") ||
+		strings.Contains(hclText, "}")
+}
+
+func validateConfig(config *Config) error {
+	if config == nil {
+		return fmt.Errorf("config is nil")
+	}
+	return nil
+}
+
+func LoadConfigYAML(config *Config, file io.Reader) error {
+
+	if config == nil {
+		return fmt.Errorf("config parameter cannot be nil")
+	}
+	if file == nil {
+		return fmt.Errorf("file reader cannot be nil")
+	}
+
+	buf, err := io.ReadAll(file)
+	if err != nil {
+		return fmt.Errorf("failed to read YAML file: %w", err)
+	}
+
+	if len(buf) == 0 {
+		return fmt.Errorf("YAML file is empty")
+	}
+
+	if err := validateYAMLFormat(buf); err != nil {
+		return fmt.Errorf("invalid YAML format: %w", err)
+	}
+
+	tempConfig := &Config{}
+
+	if err := yaml.Unmarshal(buf, tempConfig); err != nil {
+		return fmt.Errorf("failed to unmarshal YAML: %w", err)
+	}
+
+	if err := validateConfigContent(tempConfig); err != nil {
+		return fmt.Errorf("config validation failed: %w", err)
+	}
+
+	*config = *tempConfig
+
+	logDebug("Successfully loaded YAML config")
+
+	return nil
+}
+
+func validateYAMLFormat(data []byte) error {
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("---")) {
+		return fmt.Errorf("missing YAML document start marker")
+	}
+	return nil
+}
+
+func validateConfigContent(config *Config) error {
+	if config == nil {
+		return fmt.Errorf("config is nil")
+	}
+	return nil
+}
+
+func logDebug(message string) {
+	if os.Getenv("DEBUG") == "true" {
+		_ = fmt.Errorf("[DEBUG]: %s", message)
+	}
 }
