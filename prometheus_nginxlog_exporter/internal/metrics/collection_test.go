@@ -16,3 +16,6 @@ func TestUniqueRelabelings(t *testing.T) {
 		t.Fatalf("unexpected labels: %+v, %+v", result[0].TargetLabel, result[1].TargetLabel)
 	}
 }
+
+func TestUniqueRelabelingsEmpty(t *testing.T) {
+}
