@@ -81,4 +81,88 @@ func TestCreateConsulClient(t *testing.T) {
 
 func TestInitConsulConfig(t *testing.T) {
     // Test cases
+    tests := []struct {
+        name        string
+        cfg         *Config
+        wantErr     bool
+        errContains string
+    }{
+        {
+            name:        "nil consul config",
+            cfg:         &Config{Consul: nil},
+            wantErr:     true,
+            errContains: "cannot be nil",
+        },
+        {
+            name: "valid config with defaults",
+            cfg: &Config{
+                Consul: &ConsulConfig{
+                    Address:    "",
+                    Datacenter: "",
+                    Scheme:     "",
+                },
+            },
+            wantErr: false,
+        },
+        {
+            name: "custom config values",
+            cfg: &Config{
+                Consul: &ConsulConfig{
+                    Address:    "custom-address:8500",
+                    Datacenter: "custom-dc",
+                    Scheme:     "https",
+                    Token:      "test-token",
+                },
+            },
+            wantErr: false,
+        },
+        {
+            name: "empty address after defaults",
+            cfg: &Config{
+                Consul: &ConsulConfig{
+                    Address:    "", // Will be set to default
+                },
+            },
+            wantErr: false, // Because default will be applied
+        },
+    }
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            got, err := initConsulConfig(tt.cfg)
+            
+            if (err != nil) != tt.wantErr {
+                t.Errorf("initConsulConfig() error = %v, wantErr %v", err, tt.wantErr)
+                return
+            }
+            
+            if tt.wantErr {
+                if !strings.Contains(err.Error(), tt.errContains) {
+                    t.Errorf("initConsulConfig() error = %v, should contain %v", err, tt.errContains)
+                }
+                return
+            }
+            
+            // Verify default values when empty
+            if tt.cfg.Consul.Address == "" && got.Address != "localhost:8500" {
+                t.Errorf("expected default address, got %v", got.Address)
+            }
+            
+            if tt.cfg.Consul.Datacenter == "" && got.Datacenter != "dc1" {
+                t.Errorf("expected default datacenter, got %v", got.Datacenter)
+            }
+            
+            if tt.cfg.Consul.Scheme == "" && got.Scheme != "http" {
+                t.Errorf("expected default scheme, got %v", got.Scheme)
+            }
+            
+            // Verify transport settings
+            if got.Transport == nil {
+                t.Error("expected transport configuration, got nil")
+            }
+        })
+    }
+}
+
+func TestCreateTransportConfig(t *testing.T) {
+    transport := createTransportConfig()
 }
