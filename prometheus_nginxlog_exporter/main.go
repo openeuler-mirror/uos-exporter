@@ -6,4 +6,5 @@ import (
 )
 
 var (
+	Name    = "prometheus_nginxlog_exporter"
 )
