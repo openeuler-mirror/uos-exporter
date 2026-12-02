@@ -9,7 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alecthomas/kingpin"
+	"github.com/sirupsen/logrus"
+	"gopkg.in/yaml.v2"
 )
 
 var (
+	ScrapeUrl       *string
 )
