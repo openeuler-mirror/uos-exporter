@@ -77,4 +77,21 @@ func LoadBMCConfig(path string) (*Config, error) {
 	if ext != ".yaml" && ext != ".yml" && ext != "" {
 		return nil, fmt.Errorf("invalid file extension: only .yaml or .yml files are allowed")
 	}
+	configDir := "/etc/uos-exporter"
+	if !strings.HasPrefix(cleanPath, configDir) {
+		return nil, fmt.Errorf("config file must be located within %s", configDir)
+	}
+	file, err := os.Open(cleanPath)
+	if err != nil {
+		return nil, fmt.Errorf("无法打开配置文件: %v", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return nil, fmt.Errorf("读取配置失败: %v", err)
+	}
+	var cfg Config // 改为完整配置结构
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("解析YAML失败: %v", err)
+	}
 }
