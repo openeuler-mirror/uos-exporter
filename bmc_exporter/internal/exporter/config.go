@@ -32,3 +32,7 @@ func init() {
 		Default("/etc/uos-exporter/bmc-exporter.yaml").
 		String()
 }
+
+type Config struct {
+	Logging     logger.Config `yaml:"log"`
+}
