@@ -24,3 +24,11 @@ var (
 		MetricsPath: "/metrics",
 	}
 )
+
+func init() {
+	kingpin.HelpFlag.Short('h')
+	Configfile = kingpin.Flag("config", "Configuration file").
+		Short('c').
+		Default("/etc/uos-exporter/clickhouse-exporter.yaml").
+		String()
+}
