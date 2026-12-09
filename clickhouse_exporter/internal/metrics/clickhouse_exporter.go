@@ -68,4 +68,23 @@ func LoadClickhouseConfig(path string) (*ClickhouseConfig, error) {
 	if err := yaml.Unmarshal(data, &config); err != nil {
 		return nil, err
 	}
+	return &config, nil
+}
+
+func NewClickhouseExporter() *ClickhouseExporter {
+	return &ClickhouseExporter{
+		disk_metrics_exporter:  NewDiskMetricsExporter(),
+		parts_uri_exporter:     NewPartsURIExporter(),
+		metrics_uri_exporer:    NewMetricsURIExporter(),
+		async_metrics_exporter: NewAsyncMetricsExporter(),
+		events_uri_exporter:    NewEventsURIExporter(),
+	}
+}
+
+func (e *ClickhouseExporter) Describe(ch chan<- *prometheus.Desc) {
+	e.disk_metrics_exporter.Describe(ch)
+	e.parts_uri_exporter.Describe(ch)
+	e.metrics_uri_exporer.Describe(ch)
+	e.async_metrics_exporter.Describe(ch)
+	e.events_uri_exporter.Describe(ch)
 }
