@@ -58,4 +58,24 @@ func (e *PartsURIExporter) Collect(ch chan<- prometheus.Metric) {
 		log.Info().Msgf("Error scraping clickhouse: %s", err)
 		// upValue = 0
 	}
+	// ch <- prometheus.MustNewConstMetric(
+	// 	prometheus.NewDesc(
+	// 		prometheus.BuildFQName(namespace, "", "up"),
+	// 		"Was the last query of ClickHouse successful.",
+	// 		nil, nil,
+	// 	),
+	// 	prometheus.GaugeValue, float64(upValue),
+	// )
+}
+
+func (e *PartsURIExporter) collect(ch chan<- prometheus.Metric) error {
+	mu, err := url.Parse(URI)
+	if err != nil {
+		log.Fatal().Err(err).Send()
+	}
+	q := mu.Query()
+	partsURI := mu
+	q.Set("query", "select database, table, sum(bytes) as bytes, count() as parts, sum(rows) as rows from system.parts where active = 1 group by database, table")
+	partsURI.RawQuery = q.Encode()
+	parts, err := e.parsePartsResponse(partsURI.String())
 }
