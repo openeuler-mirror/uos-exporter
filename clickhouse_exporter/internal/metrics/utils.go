@@ -429,4 +429,135 @@ type EventsUri struct {
 	JoinBuildTableRowCount                                float64 `json:"JoinBuildTableRowCount"`
 	JoinProbeTableRowCount                                float64 `json:"JoinProbeTableRowCount"`
 	JoinResultRowCount                                    float64 `json:"JoinResultRowCount"`
+	SelectedRows                                          float64 `json:"SelectedRows"`
+	SelectedBytes                                         float64 `json:"SelectedBytes"`
+	RowsReadByMainReader                                  float64 `json:"RowsReadByMainReader"`
+	LoadedDataParts                                       float64 `json:"LoadedDataParts"`
+	LoadedDataPartsMicroseconds                           float64 `json:"LoadedDataPartsMicroseconds"`
+	WaitMarksLoadMicroseconds                             float64 `json:"WaitMarksLoadMicroseconds"`
+	LoadedMarksFiles                                      float64 `json:"LoadedMarksFiles"`
+	LoadedMarksCount                                      float64 `json:"LoadedMarksCount"`
+	LoadedMarksMemoryBytes                                float64 `json:"LoadedMarksMemoryBytes"`
+	Merge                                                 float64 `json:"Merge"`
+	MergeSourceParts                                      float64 `json:"MergeSourceParts"`
+	MergedRows                                            float64 `json:"MergedRows"`
+	MergedColumns                                         float64 `json:"MergedColumns"`
+	GatheredColumns                                       float64 `json:"GatheredColumns"`
+	MergedUncompressedBytes                               float64 `json:"MergedUncompressedBytes"`
+	MergeTotalMilliseconds                                float64 `json:"MergeTotalMilliseconds"`
+	MergeExecuteMilliseconds                              float64 `json:"MergeExecuteMilliseconds"`
+	MergeHorizontalStageTotalMilliseconds                 float64 `json:"MergeHorizontalStageTotalMilliseconds"`
+	MergeHorizontalStageExecuteMilliseconds               float64 `json:"MergeHorizontalStageExecuteMilliseconds"`
+	MergeVerticalStageTotalMilliseconds                   float64 `json:"MergeVerticalStageTotalMilliseconds"`
+	MergeVerticalStageExecuteMilliseconds                 float64 `json:"MergeVerticalStageExecuteMilliseconds"`
+	MergeProjectionStageTotalMilliseconds                 float64 `json:"MergeProjectionStageTotalMilliseconds"`
+	MergeProjectionStageExecuteMilliseconds               float64 `json:"MergeProjectionStageExecuteMilliseconds"`
+	MergingSortedMilliseconds                             float64 `json:"MergingSortedMilliseconds"`
+	GatheringColumnMilliseconds                           float64 `json:"GatheringColumnMilliseconds"`
+	MergeTreeDataWriterRows                               float64 `json:"MergeTreeDataWriterRows"`
+	MergeTreeDataWriterUncompressedBytes                  float64 `json:"MergeTreeDataWriterUncompressedBytes"`
+	MergeTreeDataWriterCompressedBytes                    float64 `json:"MergeTreeDataWriterCompressedBytes"`
+	MergeTreeDataWriterBlocks                             float64 `json:"MergeTreeDataWriterBlocks"`
+	MergeTreeDataWriterBlocksAlreadySorted                float64 `json:"MergeTreeDataWriterBlocksAlreadySorted"`
+	MergeTreeDataWriterSortingBlocksMicroseconds          float64 `json:"MergeTreeDataWriterSortingBlocksMicroseconds"`
+	MergeTreeDataWriterMergingBlocksMicroseconds          float64 `json:"MergeTreeDataWriterMergingBlocksMicroseconds"`
+	InsertedWideParts                                     float64 `json:"InsertedWideParts"`
+	InsertedCompactParts                                  float64 `json:"InsertedCompactParts"`
+	MergedIntoWideParts                                   float64 `json:"MergedIntoWideParts"`
+	MergedIntoCompactParts                                float64 `json:"MergedIntoCompactParts"`
+	ContextLock                                           float64 `json:"ContextLock"`
+	ContextLockWaitMicroseconds                           float64 `json:"ContextLockWaitMicroseconds"`
+	SystemLogErrorOnFlush                                 float64 `json:"SystemLogErrorOnFlush"`
+	RWLockAcquiredReadLocks                               float64 `json:"RWLockAcquiredReadLocks"`
+	RWLockReadersWaitMilliseconds                         float64 `json:"RWLockReadersWaitMilliseconds"`
+	PartsLockHoldMicroseconds                             float64 `json:"PartsLockHoldMicroseconds"`
+	PartsLockWaitMicroseconds                             float64 `json:"PartsLockWaitMicroseconds"`
+	RealTimeMicroseconds                                  float64 `json:"RealTimeMicroseconds"`
+	UserTimeMicroseconds                                  float64 `json:"UserTimeMicroseconds"`
+	SystemTimeMicroseconds                                float64 `json:"SystemTimeMicroseconds"`
+	SoftPageFaults                                        float64 `json:"SoftPageFaults"`
+	HardPageFaults                                        float64 `json:"HardPageFaults"`
+	OSCPUWaitMicroseconds                                 float64 `json:"OSCPUWaitMicroseconds"`
+	OSCPUVirtualTimeMicroseconds                          float64 `json:"OSCPUVirtualTimeMicroseconds"`
+	OSReadBytes                                           float64 `json:"OSReadBytes"`
+	OSWriteBytes                                          float64 `json:"OSWriteBytes"`
+	OSReadChars                                           float64 `json:"OSReadChars"`
+	OSWriteChars                                          float64 `json:"OSWriteChars"`
+	QueryProfilerSignalOverruns                           float64 `json:"QueryProfilerSignalOverruns"`
+	QueryProfilerRuns                                     float64 `json:"QueryProfilerRuns"`
+	QueryMemoryLimitExceeded                              float64 `json:"QueryMemoryLimitExceeded"`
+	ThreadPoolReaderPageCacheHitElapsedMicroseconds       float64 `json:"ThreadPoolReaderPageCacheHitElapsedMicroseconds"`
+	ThreadPoolReaderPageCacheMiss                         float64 `json:"ThreadPoolReaderPageCacheMiss"`
+	ThreadPoolReaderPageCacheMissBytes                    float64 `json:"ThreadPoolReaderPageCacheMissBytes"`
+	ThreadPoolReaderPageCacheMissElapsedMicroseconds      float64 `json:"ThreadPoolReaderPageCacheMissElapsedMicroseconds"`
+	SynchronousReadWaitMicroseconds                       float64 `json:"SynchronousReadWaitMicroseconds"`
+	MainConfigLoads                                       float64 `json:"MainConfigLoads"`
+	ServerStartupMilliseconds                             float64 `json:"ServerStartupMilliseconds"`
+	MergerMutatorsGetPartsForMergeElapsedMicroseconds     float64 `json:"MergerMutatorsGetPartsForMergeElapsedMicroseconds"`
+	MergerMutatorPrepareRangesForMergeElapsedMicroseconds float64 `json:"MergerMutatorPrepareRangesForMergeElapsedMicroseconds"`
+	MergerMutatorSelectPartsForMergeElapsedMicroseconds   float64 `json:"MergerMutatorSelectPartsForMergeElapsedMicroseconds"`
+	MergerMutatorRangesForMergeCount                      float64 `json:"MergerMutatorRangesForMergeCount"`
+	MergerMutatorPartsInRangesForMergeCount               float64 `json:"MergerMutatorPartsInRangesForMergeCount"`
+	MergerMutatorSelectRangePartsCount                    float64 `json:"MergerMutatorSelectRangePartsCount"`
+	AsyncLoaderWaitMicroseconds                           float64 `json:"AsyncLoaderWaitMicroseconds"`
+	LogTrace                                              float64 `json:"LogTrace"`
+	LogDebug                                              float64 `json:"LogDebug"`
+	LogInfo                                               float64 `json:"LogInfo"`
+	LogWarning                                            float64 `json:"LogWarning"`
+	LogError                                              float64 `json:"LogError"`
+	LoggerElapsedNanoseconds                              float64 `json:"LoggerElapsedNanoseconds"`
+	InterfaceHTTPSendBytes                                float64 `json:"InterfaceHTTPSendBytes"`
+	InterfaceHTTPReceiveBytes                             float64 `json:"InterfaceHTTPReceiveBytes"`
+	InterfaceNativeSendBytes                              float64 `json:"InterfaceNativeSendBytes"`
+	InterfaceNativeReceiveBytes                           float64 `json:"InterfaceNativeReceiveBytes"`
+	ConcurrencyControlSlotsGranted                        float64 `json:"ConcurrencyControlSlotsGranted"`
+	ConcurrencyControlSlotsAcquired                       float64 `json:"ConcurrencyControlSlotsAcquired"`
+	GWPAsanAllocateFailed                                 float64 `json:"GWPAsanAllocateFailed"`
+	MemoryWorkerRun                                       float64 `json:"MemoryWorkerRun"`
+	MemoryWorkerRunElapsedMicroseconds                    float64 `json:"MemoryWorkerRunElapsedMicroseconds"`
+}
+
+func metricName(in string) string {
+	// out := toSnake(in)
+	// return strings.Replace(out, ".", "_", -1)
+	return strings.Replace(in, ".", "_", -1)
+}
+
+func parseNumber(s string) (float64, error) {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, err
+	}
+
+	return v, nil
+}
+
+func handleResponse(uri string) ([]byte, error) {
+	req, err := http.NewRequest("GET", uri, nil)
+	if err != nil {
+		return nil, err
+	}
+	if user != "" && password != "" {
+		req.Header.Set("X-ClickHouse-User", user)
+		req.Header.Set("X-ClickHouse-Key", password)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("error scraping clickhouse: %v", err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			log.Error().Err(err).Msg("can't close resp.Body")
+		}
+	}()
+
+	data, err := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
+		if err != nil {
+			data = []byte(err.Error())
+		}
+		return nil, fmt.Errorf("status %s (%d): %s", resp.Status, resp.StatusCode, data)
+	}
+
+	return data, nil
 }
