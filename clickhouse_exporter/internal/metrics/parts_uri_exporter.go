@@ -44,3 +44,18 @@ func NewPartsURIExporter() *PartsURIExporter {
 		table_parts_rows:  table_parts_rows,
 	}
 }
+
+func (e *PartsURIExporter) Describe(ch chan<- *prometheus.Desc) {
+	ch <- e.table_parts_bytes
+	ch <- e.table_parts_count
+	ch <- e.table_parts_rows
+}
+
+func (e *PartsURIExporter) Collect(ch chan<- prometheus.Metric) {
+	// log.Println("run here Collect")
+	// upValue := 1
+	if err := e.collect(ch); err != nil {
+		log.Info().Msgf("Error scraping clickhouse: %s", err)
+		// upValue = 0
+	}
+}
