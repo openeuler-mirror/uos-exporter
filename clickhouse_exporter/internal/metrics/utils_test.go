@@ -99,4 +99,33 @@ func TestParseKeyValueResponse(t *testing.T) {
 }
 
 func TestParseDiskResponse(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("disk1 100.0 200.0\ndisk2 300.0 400.0"))
+	}))
+	defer ts.Close()
+	e := &DiskMetricsExporter{}
+	results, err := e.parseDiskResponse(ts.URL)
+	if err != nil {
+		t.Errorf("parseDiskResponse returned unexpected error: %v", err)
+	}
+	expected := []diskResult{
+		{"disk1", 100.0, 200.0},
+		{"disk2", 300.0, 400.0},
+	}
+	if len(results) != len(expected) {
+		t.Errorf("parseDiskResponse returned %d results; expected %d", len(results), len(expected))
+	}
+	for i, result := range results {
+		if result != expected[i] {
+			t.Errorf("parseDiskResponse result[%d] = %v; expected %v", i, result, expected[i])
+		}
+	}
+}
+
+func TestParseEventsURIResponse(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("event1 123.45\nevent2 678.90"))
+	}))
 }
