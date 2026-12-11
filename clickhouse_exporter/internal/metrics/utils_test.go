@@ -62,4 +62,41 @@ func TestHandleResponse(t *testing.T) {
 		{ts.URL + "/success", []byte("success"), nil},
 		{ts.URL + "/error", nil, errors.New("status 500 Internal Server Error (500): error")},
 	}
+	for _, tt := range tests {
+		result, err := handleResponse(tt.uri)
+		if err != nil && tt.err == nil {
+			t.Errorf("handleResponse(%s) returned unexpected error: %v", tt.uri, err)
+		}
+		if string(result) != string(tt.expected) {
+			t.Errorf("handleResponse(%s) = %s; expected %s", tt.uri, result, tt.expected)
+		}
+	}
+}
+
+func TestParseKeyValueResponse(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("key1 123.45\nkey2 678.90"))
+	}))
+	defer ts.Close()
+	e := &AsyncMetricsExporter{}
+	results, err := e.parseKeyValueResponse(ts.URL)
+	if err != nil {
+		t.Errorf("parseKeyValueResponse returned unexpected error: %v", err)
+	}
+	expected := []lineResult{
+		{"key1", 123.45},
+		{"key2", 678.90},
+	}
+	if len(results) != len(expected) {
+		t.Errorf("parseKeyValueResponse returned %d results; expected %d", len(results), len(expected))
+	}
+	for i, result := range results {
+		if result != expected[i] {
+			t.Errorf("parseKeyValueResponse result[%d] = %v; expected %v", i, result, expected[i])
+		}
+	}
+}
+
+func TestParseDiskResponse(t *testing.T) {
 }
