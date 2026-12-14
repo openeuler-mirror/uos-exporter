@@ -7,4 +7,8 @@ import (
 
 var (
 	Name    = "prometheus_nginxlog_exporter"
+	Version = "1.0.0"
 )
+
+func main() {
+}
