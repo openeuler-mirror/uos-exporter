@@ -6,4 +6,8 @@ import (
 
 var (
 	Name    = "kube_node_exporter"
+	Version = "1.0.0"
 )
+
+type baseMetrics struct {
+}
