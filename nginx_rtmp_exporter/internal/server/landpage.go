@@ -393,4 +393,15 @@ button:hover {
 	if c.CSS == "" {
 		c.CSS = landingPageCSS
 	}
+	tmpl, err := template.New("landingPage").Parse(landingPageHTML)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, c); err != nil {
+		return nil, err
+	}
+	return &LandingPageHandler{
+		landingPage: buf.Bytes(),
+	}, nil
 }
