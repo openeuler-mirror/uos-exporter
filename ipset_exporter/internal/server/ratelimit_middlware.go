@@ -11,3 +11,8 @@ var (
 	rateLimitSize     *int
 	UseRatelimit      *bool
 )
+
+func init() {
+	rateLimitInterval = kingpin.Flag("rate_limit_interval",
+		"rate limit interval").Default("1s").Duration()
+}
