@@ -13,3 +13,14 @@ type baseMetrics struct {
 	labels []string
 	desc   *prometheus.Desc
 }
+
+func NewMetrics(fqname, help string, labels []string) *baseMetrics {
+	return &baseMetrics{
+		labels: labels,
+		desc: prometheus.NewDesc(
+			fqname,
+			help,
+			labels,
+			nil),
+	}
+}
