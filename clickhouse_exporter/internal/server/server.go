@@ -189,4 +189,66 @@ func (s *Server) setupHttpServer() error {
 	addr := fmt.Sprintf("%s:%d", s.CommonConfig.Address, s.CommonConfig.Port)
 	schema := "http"
 	fmt.Fprintf(os.Stdout, "Listening and serving %s on [%s://%s]\n", s.Name, schema, addr)
+	server := &http.Server{
+		Addr:        addr,
+		Handler:     mux,
+		ReadTimeout: 15 * time.Second,
+	}
+	landConfig := LandingPageConfig{
+		Name:    s.Name,
+		Version: s.Version,
+		Links: []LandingPageLinks{
+			{
+				Text:    "Metrics",
+				Address: s.CommonConfig.MetricsPath,
+			},
+			{
+				Text:    "Health Check",
+				Address: "/healthz",
+			},
+		},
+	}
+	landPage, err := NewLandingPage(landConfig)
+	if err != nil {
+		logrus.Errorf("Failed to create landing page: %v", err)
+		return err
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		landPage.ServeHTTP(w, r)
+	})
+	favicon := NewFavicon()
+	mux.Handle("/favicon.ico", favicon)
+	s.server = server
+	logrus.Infof("Server is running on %s", addr)
+	if err != nil {
+		logrus.Errorf("Configuring the exporter failed: %v", err)
+		return err
+	}
+	return nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	req := s.createRequest(w, r)
+	for _, handler := range s.handlers {
+		handler(req)
+		if req.Error != nil {
+			return
+		}
+	}
+	promhttp.HandlerFor(s.promReg, promhttp.HandlerOpts{}).ServeHTTP(w, r)
+}
+
+func (s *Server) Use(handlerFuncs ...HandlerFunc) {
+	s.handlers = append(s.handlers, handlerFuncs...)
+}
+
+func (s *Server) createRequest(w http.ResponseWriter, r *http.Request) *Request {
+	req := NewRequest(w, r)
+	req.handlers = s.handlers
+	return req
+}
+
+func (s *Server) Run() error {
+	go utils.HandleSignals(s.Exit)
+	logrus.Infof("%s sucessfully setup. SetUp running.", s.Name)
 }
