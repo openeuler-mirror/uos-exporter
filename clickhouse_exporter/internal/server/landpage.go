@@ -389,18 +389,32 @@ button:hover {
 </html>
 `
 	)
+
 	if c.CSS == "" {
 		c.CSS = landingPageCSS
 	}
+
 	tmpl, err := template.New("landingPage").Parse(landingPageHTML)
 	if err != nil {
 		return nil, err
 	}
+
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, c); err != nil {
 		return nil, err
 	}
+
 	return &LandingPageHandler{
 		landingPage: buf.Bytes(),
 	}, nil
+}
+
+func (h *LandingPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+	_, _ = w.Write(h.landingPage)
 }
