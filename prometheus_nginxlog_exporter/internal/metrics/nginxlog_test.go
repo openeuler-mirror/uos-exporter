@@ -21,6 +21,7 @@ func TestGetDefault(t *testing.T) {
         {"empty value", "", "default", "default"},
         {"both empty", "", "", ""},
     }
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             if got := GetDefaultValue(tt.value, tt.defaultValue); got != tt.expected {
@@ -40,10 +41,12 @@ func TestCreateConsulClient(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer consulSrv.Close()
+
 	validConfig := &api.Config{
 		Address: strings.TrimPrefix(consulSrv.URL, "http://"),
 		Scheme:  "http",
 	}
+
 	tests := []struct {
 		name        string
 		config      *api.Config
@@ -62,6 +65,7 @@ func TestCreateConsulClient(t *testing.T) {
 			wantErr: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
             got, err := createConsulClient(tt.config)
@@ -126,6 +130,7 @@ func TestInitConsulConfig(t *testing.T) {
             wantErr: false, // Because default will be applied
         },
     }
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             got, err := initConsulConfig(tt.cfg)
@@ -164,5 +169,22 @@ func TestInitConsulConfig(t *testing.T) {
 }
 
 func TestCreateTransportConfig(t *testing.T) {
+
     transport := createTransportConfig()
+    
+    if transport.MaxIdleConns != 10 {
+        t.Errorf("expected MaxIdleConns = 10, got %d", transport.MaxIdleConns)
+    }
+    
+    if transport.IdleConnTimeout != 30*time.Second {
+        t.Errorf("expected IdleConnTimeout = 30s, got %v", transport.IdleConnTimeout)
+    }
+    
+    if transport.DisableCompression != false {
+        t.Error("expected DisableCompression = false")
+    }
+    
+    if transport.TLSHandshakeTimeout != 10*time.Second {
+        t.Errorf("expected TLSHandshakeTimeout = 10s, got %v", transport.TLSHandshakeTimeout)
+    }
 }
