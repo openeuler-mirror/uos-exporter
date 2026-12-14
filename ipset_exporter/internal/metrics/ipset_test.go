@@ -429,4 +429,21 @@ func TestIPSetCount_MemoryUsage(t *testing.T) {
 	// 测试内存使用情况
 	ipsetCount := NewIPSetCount("memory_test", "Memory test", []string{"set"})
 	require.NotNil(t, ipsetCount)
+	// 测试大量名称设置
+	largeNames := make([]string, 10000)
+	for i := 0; i < 10000; i++ {
+		largeNames[i] = "set_" + string(rune(i%1000))
+	}
+	assert.NotPanics(t, func() {
+		ipsetCount.SetNames(largeNames)
+	})
+	assert.Equal(t, largeNames, ipsetCount.names)
+}
+
+func TestIPSetCount_StructureIntegrity(t *testing.T) {
+	// 测试结构体完整性
+	ipsetCount := NewIPSetCount("integrity_test", "Integrity test", []string{"set"})
+	require.NotNil(t, ipsetCount)
+	// 验证结构体字段
+	assert.NotNil(t, ipsetCount.baseMetrics)
 }
