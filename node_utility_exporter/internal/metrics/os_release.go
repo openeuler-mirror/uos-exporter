@@ -266,4 +266,91 @@ func (c *OSReleaseCollector) loadFromFile(filePath string) error {
 	if _, err := os.Stat(cleanFilePath); os.IsNotExist(err) {
 		return ErrFileNotFound
 	}
+	for _, file := range []string{etcOSRelease, usrLibOSRelease, systemVersionPlist} {
+		if file == cleanFilePath {
+			break
+		}
+	}
+	if !validRelase(cleanFilePath) {
+		return ErrFileNotFound
+	}
+	file, err := os.Open(cleanFilePath)
+	if err != nil {
+		return fmt.Errorf("failed to open file: %w", err)
+	}
+	defer file.Close()
+	parser, err := c.selectParser(cleanFilePath)
+	if err != nil {
+		return err
+	}
+	osData, err := parser.Parse(file)
+	if err != nil {
+		return fmt.Errorf("parsing failed: %w", err)
+	}
+	c.processOSData(osData)
+	return nil
+}
+
+func (c *OSReleaseCollector) selectParser(filePath string) (OSDataParser, error) {
+	base := filepath.Base(filePath)
+	if strings.Contains(base, "SystemVersion.plist") {
+		return &PlistFileParser{}, nil
+	}
+	if strings.Contains(base, "os-release") {
+		return &EnvFileParser{}, nil
+	}
+	return nil, ErrUnsupportedFileFormat
+}
+
+func (c *OSReleaseCollector) processOSData(osData *OSRelease) {
+	c.dataMutex.Lock()
+	defer c.dataMutex.Unlock()
+	c.osData = osData
+	c.extractVersion()
+	c.parseSupportEndTime()
+	c.logger.Info("Processed OS data",
+		"name", osData.Name,
+		"version", osData.Version,
+		"id", osData.ID)
+}
+
+func (c *OSReleaseCollector) extractVersion() {
+	if c.osData.VersionID == "" {
+		c.versionValue = 0
+		return
+	}
+	majorMinor := versionRegex.FindString(c.osData.VersionID)
+	if majorMinor == "" {
+		c.versionValue = 0
+		return
+	}
+	version, err := strconv.ParseFloat(majorMinor, 64)
+	if err != nil {
+		c.logger.Warn("Failed to parse OS version",
+			"version_id", c.osData.VersionID,
+			"error", err)
+		c.versionValue = 0
+	} else {
+		c.versionValue = version
+	}
+}
+
+func (c *OSReleaseCollector) parseSupportEndTime() {
+	if c.osData.SupportEnd == "" {
+		c.supportEndTime = time.Time{}
+		return
+	}
+	supportEnd, err := time.Parse(time.DateOnly, c.osData.SupportEnd)
+	if err != nil {
+		c.logger.Warn("Failed to parse support end date",
+			"date", c.osData.SupportEnd,
+			"error", err)
+		c.supportEndTime = time.Time{}
+	} else {
+		c.supportEndTime = supportEnd
+	}
+}
+
+func (p *EnvFileParser) Parse(reader io.Reader) (*OSRelease, error) {
+	envData := make(map[string]string)
 }
