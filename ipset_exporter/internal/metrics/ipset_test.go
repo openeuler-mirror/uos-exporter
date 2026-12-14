@@ -399,4 +399,34 @@ func TestIPSetCount_Collect_EdgeCases(t *testing.T) {
 func TestIPSetCount_Collect_Concurrency(t *testing.T) {
 	// 测试并发调用Collect方法
 	ipsetCount := NewIPSetCount("concurrent_ipset", "Concurrent test", []string{"set"})
+	require.NotNil(t, ipsetCount)
+	ipsetCount.SetNames([]string{"all"})
+	numGoroutines := 10
+	done := make(chan bool, numGoroutines)
+	for i := 0; i < numGoroutines; i++ {
+		go func(id int) {
+			defer func() { done <- true }()
+			
+			ch := make(chan prometheus.Metric, 100)
+			
+			// 多次调用Collect
+			for j := 0; j < 5; j++ {
+				assert.NotPanics(t, func() {
+					ipsetCount.Collect(ch)
+				})
+			}
+			
+			close(ch)
+		}(i)
+	}
+	// 等待所有goroutine完成
+	for i := 0; i < numGoroutines; i++ {
+		<-done
+	}
+}
+
+func TestIPSetCount_MemoryUsage(t *testing.T) {
+	// 测试内存使用情况
+	ipsetCount := NewIPSetCount("memory_test", "Memory test", []string{"set"})
+	require.NotNil(t, ipsetCount)
 }
