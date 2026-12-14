@@ -13,42 +13,54 @@ type Logger struct {
 }
 
 func NewLog(logLevel, logFormat string) (*Logger, error) {
+
     if logLevel == "" {
         return nil, fmt.Errorf("log level cannot be empty")
     }
     if logFormat == "" {
         return nil, fmt.Errorf("log format cannot be empty")
     }
+
     atomicLevel, err := zap.ParseAtomicLevel(logLevel)
     if err != nil {
         return nil, fmt.Errorf("failed to parse log level '%s': %w", logLevel, err)
     }
+
     baseConfig := zap.NewProductionConfig()
+    
     baseConfig.Level = atomicLevel
+    
     if !isValidLogFormat(logFormat) {
         return nil, fmt.Errorf("invalid log format '%s', must be 'json' or 'console'", logFormat)
     }
     baseConfig.Encoding = logFormat
+    
     baseConfig.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+    
     baseConfig.EncoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
     baseConfig.EncoderConfig.EncodeDuration = zapcore.StringDurationEncoder
     baseConfig.EncoderConfig.EncodeCaller = zapcore.ShortCallerEncoder
+    
     options := []zap.Option{
         zap.AddCaller(),
         zap.AddCallerSkip(1),
         zap.AddStacktrace(zapcore.ErrorLevel),
     }
+    
     zapLogger, err := baseConfig.Build(options...)
     if err != nil {
         return nil, fmt.Errorf("failed to build logger: %w", err)
     }
+    
     if zapLogger == nil {
         return nil, fmt.Errorf("constructed logger is nil")
     }
+    
     sugarLogger := zapLogger.Sugar()
     if sugarLogger == nil {
         return nil, fmt.Errorf("failed to create sugar logger")
     }
+    
     return &Logger{
         zap: sugarLogger,
     }, nil
@@ -122,11 +134,41 @@ func (log *Logger) WithFields(fields Fields) *Logger {
     if len(fields) == 0 {
         return log
     }
+    
     args := make([]interface{}, 0, len(fields)*2)
     for k, v := range fields {
         args = append(args, k, v)
     }
+    
     return &Logger{
         zap: log.zap.With(args...),
 	}
+}
+
+func (log *Logger) Println(args ...interface{}) {
+	log.zap.Infoln(args...)
+}
+
+func (log *Logger) Debugln(args ...interface{}) {
+	log.zap.Debugln(args...)
+}
+
+func (log *Logger) Infoln(args ...interface{}) {
+	log.zap.Infoln(args...)
+}
+
+func (log *Logger) Warnln(args ...interface{}) {
+	log.zap.Warnln(args...)
+}
+
+func (log *Logger) Errorln(args ...interface{}) {
+	log.zap.Errorln(args...)
+}
+
+func (log *Logger) Fatalln(args ...interface{}) {
+	log.zap.Fatalln(args...)
+}
+
+func (log *Logger) Panicln(args ...interface{}) {
+	log.zap.Panicln(args...)
 }
