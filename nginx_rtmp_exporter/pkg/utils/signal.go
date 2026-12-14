@@ -16,4 +16,5 @@ func HandleSignals(function func()) {
 	signal.Notify(sigc,
 		syscall.SIGINT,
 		syscall.SIGTERM)
+	sig := <-sigc
 }
