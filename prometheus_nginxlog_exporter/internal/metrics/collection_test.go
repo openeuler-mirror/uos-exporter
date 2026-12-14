@@ -8,4 +8,5 @@ func TestUniqueRelabelings(t *testing.T) {
 		NewRelabeling(&RelabelConfig{TargetLabel: "label1", SourceValue: "v2"}),
 		NewRelabeling(&RelabelConfig{TargetLabel: "label2", SourceValue: "v3"}),
 	}
+	result := UniqueRelabelings(input)
 }
