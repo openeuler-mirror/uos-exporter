@@ -11,3 +11,6 @@ func init() {
 			"exporter status",
 			nil))
 }
+
+type Status struct {
+}
