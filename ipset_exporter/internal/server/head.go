@@ -8,3 +8,6 @@ import (
 type favicon struct {
 	body []byte
 }
+
+func NewFavicon() *favicon {
+}
