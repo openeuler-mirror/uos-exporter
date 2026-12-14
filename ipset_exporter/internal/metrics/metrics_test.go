@@ -40,3 +40,229 @@ func TestVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestNewMetrics(t *testing.T) {
+	tests := []struct {
+		name     string
+		fqname   string
+		help     string
+		labels   []string
+		wantNil  bool
+	}{
+		{
+			name:    "valid metrics creation",
+			fqname:  "test_metric",
+			help:    "Test metric help",
+			labels:  []string{"label1", "label2"},
+			wantNil: false,
+		},
+		{
+			name:    "empty fqname",
+			fqname:  "",
+			help:    "Test metric help",
+			labels:  []string{"label1"},
+			wantNil: false,
+		},
+		{
+			name:    "empty help",
+			fqname:  "test_metric",
+			help:    "",
+			labels:  []string{"label1"},
+			wantNil: false,
+		},
+		{
+			name:    "nil labels",
+			fqname:  "test_metric",
+			help:    "Test metric help",
+			labels:  nil,
+			wantNil: false,
+		},
+		{
+			name:    "empty labels",
+			fqname:  "test_metric",
+			help:    "Test metric help",
+			labels:  []string{},
+			wantNil: false,
+		},
+		{
+			name:    "single label",
+			fqname:  "single_label_metric",
+			help:    "Single label metric",
+			labels:  []string{"single"},
+			wantNil: false,
+		},
+		{
+			name:    "multiple labels",
+			fqname:  "multi_label_metric",
+			help:    "Multi label metric",
+			labels:  []string{"label1", "label2", "label3", "label4"},
+			wantNil: false,
+		},
+		{
+			name:    "special characters in fqname",
+			fqname:  "test_metric_with_underscores",
+			help:    "Test metric with special chars",
+			labels:  []string{"label_with_underscore"},
+			wantNil: false,
+		},
+		{
+			name:    "long fqname",
+			fqname:  "very_long_metric_name_that_exceeds_normal_length_expectations",
+			help:    "Very long metric name test",
+			labels:  []string{"long_label_name"},
+			wantNil: false,
+		},
+		{
+			name:    "long help text",
+			fqname:  "test_metric",
+			help:    "This is a very long help text that describes the metric in great detail and provides comprehensive information about what this metric measures and how it should be interpreted by users",
+			labels:  []string{"label1"},
+			wantNil: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := NewMetrics(tt.fqname, tt.help, tt.labels)
+			
+			if tt.wantNil {
+				assert.Nil(t, result)
+			} else {
+				require.NotNil(t, result)
+				assert.NotNil(t, result.desc)
+				assert.Equal(t, tt.labels, result.labels)
+			}
+		})
+	}
+}
+
+func TestBaseMetrics_Collect(t *testing.T) {
+	tests := []struct {
+		name        string
+		fqname      string
+		help        string
+		labels      []string
+		value       float64
+		labelValues []string
+		expectPanic bool
+	}{
+		{
+			name:        "valid collect with single label",
+			fqname:      "test_metric",
+			help:        "Test metric",
+			labels:      []string{"label1"},
+			value:       42.0,
+			labelValues: []string{"value1"},
+			expectPanic: false,
+		},
+		{
+			name:        "valid collect with multiple labels",
+			fqname:      "test_metric_multi",
+			help:        "Test metric with multiple labels",
+			labels:      []string{"label1", "label2", "label3"},
+			value:       123.456,
+			labelValues: []string{"value1", "value2", "value3"},
+			expectPanic: false,
+		},
+		{
+			name:        "zero value",
+			fqname:      "zero_metric",
+			help:        "Zero value metric",
+			labels:      []string{"label1"},
+			value:       0.0,
+			labelValues: []string{"zero"},
+			expectPanic: false,
+		},
+		{
+			name:        "negative value",
+			fqname:      "negative_metric",
+			help:        "Negative value metric",
+			labels:      []string{"label1"},
+			value:       -42.5,
+			labelValues: []string{"negative"},
+			expectPanic: false,
+		},
+		{
+			name:        "large value",
+			fqname:      "large_metric",
+			help:        "Large value metric",
+			labels:      []string{"label1"},
+			value:       999999999.999,
+			labelValues: []string{"large"},
+			expectPanic: false,
+		},
+		{
+			name:        "small decimal value",
+			fqname:      "small_metric",
+			help:        "Small decimal metric",
+			labels:      []string{"label1"},
+			value:       0.000001,
+			labelValues: []string{"small"},
+			expectPanic: false,
+		},
+		{
+			name:        "no labels",
+			fqname:      "no_label_metric",
+			help:        "No label metric",
+			labels:      []string{},
+			value:       100.0,
+			labelValues: []string{},
+			expectPanic: false,
+		},
+		{
+			name:        "empty label values",
+			fqname:      "empty_label_metric",
+			help:        "Empty label values metric",
+			labels:      []string{"label1", "label2"},
+			value:       50.0,
+			labelValues: []string{"", ""},
+			expectPanic: false,
+		},
+		{
+			name:        "special characters in label values",
+			fqname:      "special_char_metric",
+			help:        "Special characters in label values",
+			labels:      []string{"label1"},
+			value:       75.0,
+			labelValues: []string{"value_with_underscore"},
+			expectPanic: false,
+		},
+		{
+			name:        "unicode in label values",
+			fqname:      "unicode_metric",
+			help:        "Unicode in label values",
+			labels:      []string{"label1"},
+			value:       88.0,
+			labelValues: []string{"测试值"},
+			expectPanic: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			baseMetrics := NewMetrics(tt.fqname, tt.help, tt.labels)
+			require.NotNil(t, baseMetrics)
+
+			ch := make(chan prometheus.Metric, 1)
+
+			if tt.expectPanic {
+				assert.Panics(t, func() {
+					baseMetrics.collect(ch, tt.value, tt.labelValues)
+				})
+			} else {
+				assert.NotPanics(t, func() {
+					baseMetrics.collect(ch, tt.value, tt.labelValues)
+				})
+
+				// 验证是否有metric被发送到channel
+				select {
+				case metric := <-ch:
+					assert.NotNil(t, metric)
+				default:
+					t.Error("Expected metric to be sent to channel")
+				}
+			}
+		})
+	}
+}
+
+func TestBaseMetrics_CollectConcurrency(t *testing.T) {
+}
