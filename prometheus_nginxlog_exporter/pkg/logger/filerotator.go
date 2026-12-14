@@ -99,6 +99,7 @@ func (fr *FileRotator) rotate() error {
 			return err
 		}
 	}
+
 	for i := fr.keepFiles - 1; i > 0; i-- {
 		if !utils.FileExists(fr.getLogPath(i)) {
 			continue
@@ -115,4 +116,19 @@ func (fr *FileRotator) rotate() error {
 			return err
 		}
 	}
+	err := os.Rename(fr.basePath, fr.getLogPath(1))
+	if err != nil {
+		return err
+	}
+	fr.current, err = os.Create(fr.basePath)
+	if err != nil {
+		return err
+	}
+	fr.size = 0
+	fr.startTime = time.Now()
+	return nil
+}
+
+func (fr *FileRotator) getLogPath(number int) string {
+	return fmt.Sprintf("%s.%d", fr.basePath, number)
 }
