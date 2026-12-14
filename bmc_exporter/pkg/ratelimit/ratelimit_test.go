@@ -1,0 +1,42 @@
+package ratelimit
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestNewRateLimiter(t *testing.T) {
+	tests := []struct {
+		name     string
+		limit    time.Duration
+		chanSize int
+		expected error
+	}{
+		{"Normal", time.Second, 5, nil},                       // Valid case
+		{"InvalidLimit", -time.Second, 5, ErrRateLimitTime},   // Invalid limit
+		{"InvalidChanSize", time.Second, 0, ErrRateLimitSize}, // Invalid channel size
+		{"IntervalTooSmall", 50 * time.Millisecond, 5, ErrRateLimitInterval}, // Interval below 100ms
+		{"ChanSizeTooLarge", time.Second, 10001, ErrRateLimitSizeLarge},      // ChanSize exceeds 10000
+		{"MaxBoundary", time.Second, 10000, nil},                              // Max allowed chanSize
+		{"MinIntervalBoundary", 100 * time.Millisecond, 5, nil},              // Min allowed interval
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rl, err := NewRateLimiter(tt.limit, tt.chanSize)
+			if err != nil && err != tt.expected {
+				t.Fatalf("expected error %v, got %v", tt.expected, err)
+			}
+			if err == nil && rl == nil {
+				t.Fatal("expected non-nil rate limiter")
+			}
+		})
+	}
+}
+
+func TestRateLimiter_Get(t *testing.T) {
+	rl, err := NewRateLimiter(time.Second, 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
