@@ -1,0 +1,13 @@
+package metrics
+
+import (
+	"github.com/prometheus/client_golang/prometheus"
+	"nginx_rtmp_exporter/internal/exporter"
+)
+
+func init() {
+	exporter.Register(
+		NewStatus("exporter_status",
+			"exporter status",
+			nil))
+}
