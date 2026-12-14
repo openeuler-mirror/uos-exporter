@@ -52,108 +52,126 @@ var (
 )
 
 func NewZfsExporter() *ZfsExporter {
+
 	ZfsExist := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "zfs_exist"),
 		"check if zfs filesystem  exist in this system",
 		nil,
 		nil,
 	)
+
 	AllocatedBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "allocated_bytes"),
 		"Number of allocated bytes in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	SizeBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "size_bytes"),
 		"Number of total bytes in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	FreeBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "free_bytes"),
 		"Number of free bytes in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	FragmentationPercent := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "fragmentation_percent"),
 		"Fragmentation percentage for the zpool",
 		labels_pool,
 		nil,
 	)
+
 	ReadOnly := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "readonly"),
 		"Whether or not the zpool is read-only; 1 if it is read-only, 0 otherwise",
 		labels_pool,
 		nil,
 	)
+
 	FreeingBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "freeing_bytes"),
 		"Number of bytes currently being freed in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	LeakedBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "leaked_bytes"),
 		"Number of bytes of leaked storage in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	DeduplicationRatio := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "deduplication_ratio"),
 		"Ratio of deduplicated content in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	Snapshots := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "snapshots"),
 		"Total number of snapshots in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	Filesystems := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "filesystems"),
 		"Total number of filesystems in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	Volumes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_pool, "volumes"),
 		"Total number of volumes in the zpool",
 		labels_pool,
 		nil,
 	)
+
 	UsedBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_dataset, "used_bytes"),
 		"Number of used bytes in the dataset",
 		labels_dataset,
 		nil,
 	)
+
 	AvailableBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_dataset, "available_bytes"),
 		"Number of bytes available to the dataset",
 		labels_dataset,
 		nil,
 	)
+
 	WrittenBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_dataset, "written_bytes"),
 		"Number of bytes written to the dataset",
 		labels_dataset,
 		nil,
 	)
+
 	LogicalUsedBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_dataset, "logical_used_bytes"),
 		"Number of logically used bytes in the dataset",
 		labels_dataset,
 		nil,
 	)
+
 	QuotaBytes := prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, subsystem_dataset, "quota_bytes"),
 		"Number of quota bytes available to the dataset",
 		labels_dataset,
 		nil,
 	)
+
 	return &ZfsExporter{
 		ZfsExist:             ZfsExist,
 		AllocatedBytes:       AllocatedBytes,
@@ -198,6 +216,7 @@ func (e *ZfsExporter) Describe(ch chan<- *prometheus.Desc) {
 
 func (e *ZfsExporter) Collect(ch chan<- prometheus.Metric) {
 	// log.Println("run here Collect")
+
 	e.ZfsCollect(ch)
 }
 
@@ -230,6 +249,7 @@ func (e *ZfsExporter) checkZFSFileSystem(ch chan<- prometheus.Metric) bool {
 
 func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch chan<- prometheus.Metric) {
 	labelsPool := []string{poolName}
+
 	ch <- prometheus.MustNewConstMetric(
 		e.AllocatedBytes,
 		prometheus.GaugeValue,
@@ -248,6 +268,7 @@ func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch c
 		float64(zpool.Free),
 		labelsPool...,
 	)
+
 	ds, err := zpool.Datasets()
 	if err != nil {
 		ch <- prometheus.NewInvalidMetric(
@@ -256,6 +277,7 @@ func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch c
 		)
 		return
 	}
+
 	ch <- prometheus.MustNewConstMetric(
 		e.Snapshots,
 		prometheus.GaugeValue,
@@ -274,6 +296,7 @@ func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch c
 		float64(countDatasetsByType(ds, zfs.DatasetVolume)),
 		labelsPool...,
 	)
+
 	for _, d := range ds {
 		e.collectDatasetMetrics(d, poolName, ch)
 	}
@@ -281,6 +304,7 @@ func (e *ZfsExporter) collectPoolMetrics(poolName string, zpool *zfs.Zpool, ch c
 
 func (e *ZfsExporter) collectDatasetMetrics(d *zfs.Dataset, poolName string, ch chan<- prometheus.Metric) {
 	labelsDataset := []string{d.Name, poolName, d.Type}
+
 	ch <- prometheus.MustNewConstMetric(
 		e.UsedBytes,
 		prometheus.GaugeValue,
@@ -317,5 +341,65 @@ func (e *ZfsExporter) ZfsCollect(ch chan<- prometheus.Metric) {
 	if !e.checkZFSFileSystem(ch) {
 		return
 	}
+
 	pools, err := detectAllPoolNames()
+	if err != nil {
+		log.Printf("failed to retrieve all ZFS pool names: %v", err)
+	}
+
+	if len(pools) == 0 {
+		log.Print("no ZFS pools detected, exiting")
+	}
+
+	for _, p := range pools {
+		zpool, err := zfs.GetZpool(p)
+		if err != nil {
+			ch <- prometheus.NewInvalidMetric(e.SizeBytes, err)
+			continue
+		}
+		e.collectPoolMetrics(p, zpool, ch)
+	}
+}
+
+// CheckZFSFileSystem 检查当前系统是否存在 ZFS 文件系统类型
+func CheckZFSFileSystem() (bool, error) {
+	// 执行 mount 命令
+	cmd := exec.Command("mount")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return false, err
+	}
+
+	// 检查输出中是否包含 "zfs"
+	if strings.Contains(out.String(), "zfs") {
+		return true, nil
+	}
+	return false, fmt.Errorf("zfs not found")
+}
+
+func detectAllPoolNames() ([]string, error) {
+	pools, err := zfs.ListZpools()
+	if err != nil {
+		return nil, err
+	}
+
+	names := make([]string, 0, len(pools))
+	for _, p := range pools {
+		names = append(names, p.Name)
+	}
+
+	return names, nil
+}
+
+func countDatasetsByType(ds []*zfs.Dataset, dsType string) int {
+	var count int
+	for _, d := range ds {
+		if d.Type == dsType {
+			count++
+		}
+	}
+
+	return count
 }
