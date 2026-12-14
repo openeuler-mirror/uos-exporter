@@ -78,4 +78,38 @@ func (e *PartsURIExporter) collect(ch chan<- prometheus.Metric) error {
 	q.Set("query", "select database, table, sum(bytes) as bytes, count() as parts, sum(rows) as rows from system.parts where active = 1 group by database, table")
 	partsURI.RawQuery = q.Encode()
 	parts, err := e.parsePartsResponse(partsURI.String())
+	if err != nil {
+		return fmt.Errorf("error scraping clickhouse url %v: %v", partsURI, err)
+	}
+	for _, part := range parts {
+		ch <- prometheus.MustNewConstMetric(
+			e.table_parts_bytes,
+			prometheus.GaugeValue,
+			float64(part.bytes),
+			part.database,
+			part.table,
+		)
+		ch <- prometheus.MustNewConstMetric(
+			e.table_parts_count,
+			prometheus.GaugeValue,
+			float64(part.parts),
+			part.database,
+			part.table,
+		)
+		ch <- prometheus.MustNewConstMetric(
+			e.table_parts_rows,
+			prometheus.GaugeValue,
+			float64(part.rows),
+			part.database,
+			part.table,
+		)
+	}
+	return nil
+}
+
+type partsResult struct {
+	database string
+	table    string
+	bytes    int
+	parts    int
 }
