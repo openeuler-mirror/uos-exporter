@@ -62,4 +62,23 @@ func TestCreateConsulClient(t *testing.T) {
 			wantErr: false,
 		},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+            got, err := createConsulClient(tt.config)
+            if (err != nil) != tt.wantErr {
+                t.Errorf("createConsulClient() error = %v, wantErr %v", err, tt.wantErr)
+                return
+            }
+            if tt.wantErr && !strings.Contains(err.Error(), tt.errContains) {
+                t.Errorf("createConsulClient() error = %v, should contain %v", err, tt.errContains)
+            }
+            if !tt.wantErr && got == nil {
+                t.Error("createConsulClient() returned nil client on success")
+            }
+        })
+    }
+}
+
+func TestInitConsulConfig(t *testing.T) {
+    // Test cases
 }
