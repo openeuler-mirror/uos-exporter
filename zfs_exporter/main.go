@@ -7,4 +7,8 @@ import (
 
 var (
 	Name    = "zfs_exporter"
+	Version = "1.0.0"
 )
+
+func main() {
+}
