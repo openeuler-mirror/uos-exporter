@@ -42,3 +42,16 @@ func init() {
 		logrus.Warn("Insecure mode enabled, this is not recommended for production use.")
 	}
 }
+
+type Settings struct {
+	ScrapeUri string `yaml:"scrape_uri"`
+	Insecure  bool   `yaml:"insecure"`
+}
+
+type BMCConfig struct {
+	Host     string        `yaml:"host"`
+	User     string        `yaml:"user"`
+	Password string        `yaml:"password"`
+	Timeout  time.Duration `yaml:"timeout"`
+	Retries  int           `yaml:"retries"`
+}
