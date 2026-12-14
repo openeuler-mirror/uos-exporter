@@ -18,4 +18,10 @@ func TestUniqueRelabelings(t *testing.T) {
 }
 
 func TestUniqueRelabelingsEmpty(t *testing.T) {
+	if got := UniqueRelabelings(nil); got != nil {
+		t.Fatalf("UniqueRelabelings(nil) = %v, want nil", got)
+	}
+	if got := UniqueRelabelings([]*Relabeling{}); got != nil {
+		t.Fatalf("UniqueRelabelings(empty) = %v, want nil", got)
+	}
 }
