@@ -10,4 +10,6 @@ var (
 )
 
 type baseMetrics struct {
+	labels []string
+	desc   *prometheus.Desc
 }
