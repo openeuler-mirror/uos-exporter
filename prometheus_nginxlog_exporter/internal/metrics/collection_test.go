@@ -9,4 +9,10 @@ func TestUniqueRelabelings(t *testing.T) {
 		NewRelabeling(&RelabelConfig{TargetLabel: "label2", SourceValue: "v3"}),
 	}
 	result := UniqueRelabelings(input)
+	if len(result) != 2 {
+		t.Fatalf("UniqueRelabelings() len = %d, want 2", len(result))
+	}
+	if result[0].TargetLabel != "label1" || result[1].TargetLabel != "label2" {
+		t.Fatalf("unexpected labels: %+v, %+v", result[0].TargetLabel, result[1].TargetLabel)
+	}
 }
