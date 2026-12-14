@@ -14,4 +14,14 @@ func init() {
 
 type Registry struct {
 	metrics []Metric
+	mu      sync.RWMutex
+}
+
+func Register(metrics ...Metric) {
+	for _, metric := range metrics {
+		defaultReg.Register(metric)
+	}
+}
+
+func RegisterPrometheus(reg *prometheus.Registry) {
 }
