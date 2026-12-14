@@ -128,4 +128,142 @@ func NewOSCollector() (Collector, error) {
 }
 
 func (c *OSReleaseCollector) initializeDescriptors() {
+	c.infoDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, "os_release", "info"),
+		"Operating system information metric labeled by build_id, id, id_like, image_id, image_version, name, pretty_name, variant, variant_id, version, version_codename, version_id.",
+		[]string{
+			"build_id", "home_url", "bug_report_url", "platform_id",
+			"id", "id_like", "image_id", "image_version",
+			"name", "pretty_name", "variant", "variant_id",
+			"version", "version_codename", "version_id",
+		},
+		nil,
+	)
+	c.versionDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, "os_release", "version"),
+		"Metric containing the major.minor part of the OS version.",
+		[]string{"id", "id_like", "name"},
+		nil,
+	)
+	c.supportEndDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, "os_release", "support_end_timestamp_seconds"),
+		"Metric containing the end-of-life date timestamp of the OS.",
+		nil,
+		nil,
+	)
+}
+
+func (c *OSReleaseCollector) initializeLogger() {
+	c.logger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
+}
+
+func (c *OSReleaseCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- c.infoDesc
+	ch <- c.versionDesc
+	ch <- c.supportEndDesc
+}
+
+func (c *OSReleaseCollector) Collect(ch chan<- prometheus.Metric) {
+	if time.Since(c.lastRefresh) > c.refreshInterval {
+		if err := c.refreshOSData(); err != nil {
+			c.logger.Error("Failed to refresh OS data", "error", err)
+		}
+	}
+	if err := c.Update(ch); err != nil {
+		c.logger.Error("Failed to update metrics", "error", err)
+	}
+}
+
+func (c *OSReleaseCollector) Update(ch chan<- prometheus.Metric) error {
+	c.dataMutex.RLock()
+	defer c.dataMutex.RUnlock()
+	if c.osData == nil {
+		c.logger.Debug("No OS data available for metrics")
+		return ErrNoDataFound
+	}
+	ch <- prometheus.MustNewConstMetric(
+		c.infoDesc,
+		prometheus.GaugeValue,
+		1.0,
+		c.osData.BuildID,
+		c.osData.HomeURL,
+		c.osData.BugReportURL,
+		c.osData.PlatformID,
+		c.osData.ID,
+		c.osData.IDLike,
+		c.osData.ImageID,
+		c.osData.ImageVersion,
+		c.osData.Name,
+		c.osData.PrettyName,
+		c.osData.Variant,
+		c.osData.VariantID,
+		c.osData.Version,
+		c.osData.VersionCodename,
+		c.osData.VersionID,
+	)
+	if c.versionValue > 0 {
+		ch <- prometheus.MustNewConstMetric(
+			c.versionDesc,
+			prometheus.GaugeValue,
+			c.versionValue,
+			c.osData.ID,
+			c.osData.IDLike,
+			c.osData.Name,
+		)
+	}
+	if !c.supportEndTime.IsZero() {
+		ch <- prometheus.MustNewConstMetric(
+			c.supportEndDesc,
+			prometheus.GaugeValue,
+			float64(c.supportEndTime.Unix()),
+		)
+	}
+	return nil
+}
+
+func (c *OSReleaseCollector) loadOSData() error {
+	c.logger.Info("Loading OS data from available files")
+	var lastError error
+	for _, filePath := range c.osReleaseFiles {
+		if err := c.loadFromFile(filePath); err == nil {
+			c.lastRefresh = time.Now()
+			c.logger.Info("OS data loaded successfully", "file", filePath)
+			return nil
+		} else {
+			if errors.Is(err, ErrFileNotFound) {
+				c.logger.Debug("OS file not found", "file", filePath)
+			} else {
+				c.logger.Warn("Failed to load OS data from file", "file", filePath, "error", err)
+			}
+			lastError = err
+		}
+	}
+	if lastError != nil {
+		return fmt.Errorf("all attempts to load OS data failed: %w", lastError)
+	}
+	return ErrNoDataFound
+}
+
+func (c *OSReleaseCollector) refreshOSData() error {
+	c.logger.Debug("Refreshing OS data")
+	return c.loadOSData()
+}
+
+func validRelase(filePath string) bool {
+	for _, file := range []string{etcOSRelease, usrLibOSRelease, systemVersionPlist} {
+		if file == filePath {
+			return true
+		}
+	}
+	base := filepath.Base(filePath)
+	return strings.Contains(base, "os-release") || strings.Contains(base, "SystemVersion.plist")
+}
+
+func (c *OSReleaseCollector) loadFromFile(filePath string) error {
+	cleanFilePath := filepath.Clean(filePath)
+	if _, err := os.Stat(cleanFilePath); os.IsNotExist(err) {
+		return ErrFileNotFound
+	}
 }
