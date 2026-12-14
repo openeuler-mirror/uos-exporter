@@ -12,4 +12,8 @@ var (
 
 func main() {
 	err := Run(Name, Version)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
