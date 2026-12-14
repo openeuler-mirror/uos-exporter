@@ -19,3 +19,7 @@ type Status struct {
 func NewStatus(fqname, help string, labels []string) *Status {
 	return &Status{NewMetrics(fqname, help, labels)}
 }
+
+func (c *Status) Collect(ch chan<- prometheus.Metric) {
+	c.baseMetrics.collect(ch, 1, nil)
+}
