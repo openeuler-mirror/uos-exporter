@@ -124,4 +124,87 @@ func (c *NginxlogCollector) initConfig() {
 	if !runningGoTest() {
 		flag.Parse()
 	}
+	logger, err := NewLog(opts.LogLevel, opts.LogFormat)
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	c.logger = logger
+	c.logger.Infof("opts %-v", opts)
+	LoadConfigItems(logger, &opts, &cfg)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range cfg.Namespaces {
+		namespace := &cfg.Namespaces[i]
+		nsMetrics := NewForNamespace(namespace)
+		c.namespaces = append(c.namespaces, nsMetrics)
+	}
+}
+
+func (c *NginxlogCollector) NamespaceStart() {
+	startTime := time.Now()
+	c.logger.Debugf("Starting namespace processors at %s",
+		startTime.Format(time.RFC3339))
+	c.logger.Debug("Acquiring read lock for namespace processors")
+	c.mu.RLock()
+	defer func() {
+		c.logger.Debug("Releasing read lock for namespace processors")
+		c.mu.RUnlock()
+	}()
+	namespaceCount := len(c.namespaces)
+	c.logger.Infof("Starting processors for %d namespaces", namespaceCount)
+	if namespaceCount == 0 {
+		c.logger.Warn("No namespaces configured to process")
+		return
+	}
+	for idx, ns := range c.namespaces {
+
+		c.logger.WithFields(map[string]interface{}{
+			"namespace": ns.cfg.Name,
+			"index":     idx + 1,
+			"total":     namespaceCount,
+		}).Info("Initializing namespace processor")
+
+		go func(nsCfg *NamespaceConfig, collection *Collection, nsIndex int) {
+
+			c.logger.WithFields(map[string]interface{}{
+				"namespace": nsCfg.Name,
+				"goroutine": runtime.NumGoroutine(),
+			}).Debug("Starting namespace processing goroutine")
+
+			c.stopHandlers.Add(1)
+			defer func() {
+				c.stopHandlers.Done()
+				c.logger.WithFields(map[string]interface{}{
+					"namespace": nsCfg.Name,
+				}).Debug("Namespace processor goroutine completed")
+			}()
+
+			processStart := time.Now()
+			c.logger.WithFields(map[string]interface{}{
+				"namespace": nsCfg.Name,
+			}).Debug("Namespace processor starting")
+
+			_ = processNamespace(
+				c.logger,
+				nsCfg,
+				collection,
+				c.stopChan,
+				c.stopHandlers,
+			)
+
+			// 记录处理耗时
+			duration := time.Since(processStart)
+			c.logger.WithFields(map[string]interface{}{
+				"namespace": nsCfg.Name,
+				"duration":  duration.String(),
+			}).Info("Namespace processor completed")
+		}(ns.cfg, &ns.Collection, idx)
+	}
+	// 记录总启动耗时
+	totalDuration := time.Since(startTime)
+	c.logger.WithFields(map[string]interface{}{
+		"namespaces": namespaceCount,
+		"duration":   totalDuration.String(),
+	}).Info("All namespace processors started successfully")
 }
