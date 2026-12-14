@@ -158,3 +158,205 @@ HOME_URL="https://example.com"`,
 		require.Error(t, err)
 	})
 }
+
+func TestOSReleaseCollector_RefreshOSData(t *testing.T) {
+	t.Run("refresh when stale", func(t *testing.T) {
+		filename := createTempFile(t, `NAME="Initial"`, "os-release")
+		defer os.Remove(filename)
+
+		c := createTestCollector(t, []string{filename})
+		c.refreshInterval = 10 * time.Millisecond
+		require.NoError(t, c.loadOSData())
+		newContent := `NAME="Updated"
+ID=updated
+VERSION="2.0"`
+		require.NoError(t, os.WriteFile(filename, []byte(newContent), 0644))
+
+		time.Sleep(50 * time.Millisecond)
+
+		err := c.refreshOSData()
+		require.NoError(t, err)
+
+		c.dataMutex.RLock()
+		defer c.dataMutex.RUnlock()
+		assert.Equal(t, "Updated", c.osData.Name)
+	})
+	t.Run("no refresh when not stale", func(t *testing.T) {
+		filename := createTempFile(t, `NAME="Initial"`, "os-release")
+		defer os.Remove(filename)
+
+		c := createTestCollector(t, []string{filename})
+		c.refreshInterval = time.Hour 
+		require.NoError(t, c.loadOSData())
+
+		newContent := `NAME="Updated"
+ID=updated
+VERSION="2.0"`
+		require.NoError(t, os.WriteFile(filename, []byte(newContent), 0644))
+		ch := make(chan prometheus.Metric, 10)
+		go c.Collect(ch)
+		time.Sleep(10 * time.Millisecond)
+
+		c.dataMutex.RLock()
+		defer c.dataMutex.RUnlock()
+		assert.Equal(t, "Initial", c.osData.Name)
+	})
+}
+
+func TestOSReleaseCollector_Update(t *testing.T) {
+	t.Run("with valid data", func(t *testing.T) {
+		filename := createTempFile(t, `NAME="TestOS"
+ID=testos
+VERSION="1.0"
+VERSION_ID="1.0.0"
+BUILD_ID="20240101"
+HOME_URL="https://testos.example"
+BUG_REPORT_URL="https://bugs.testos.example"
+PLATFORM_ID="testos:1.0"
+ID_LIKE="debian"
+IMAGE_ID="testos-image"
+IMAGE_VERSION="1.0"
+PRETTY_NAME="TestOS 1.0"
+VARIANT="Server"
+VARIANT_ID="server"
+VERSION_CODENAME="stable"
+SUPPORT_END="2025-12-31"`, "os-release")
+		defer os.Remove(filename)
+
+		c := createTestCollector(t, []string{filename})
+		require.NoError(t, c.loadOSData())
+
+		ch := make(chan prometheus.Metric, 5)
+		err := c.Update(ch)
+		require.NoError(t, err)
+		close(ch)
+
+		count := 0
+		for range ch {
+			count++
+		}
+
+		assert.Equal(t, 3, count, "should produce three metrics")
+	})
+	t.Run("with no data", func(t *testing.T) {
+		c := createTestCollector(t, []string{})
+		c.osData = nil
+
+		ch := make(chan prometheus.Metric)
+		err := c.Update(ch)
+		require.Error(t, err)
+		assert.Equal(t, ErrNoDataFound, err)
+	})
+	t.Run("version extraction", func(t *testing.T) {
+		tests := []struct {
+			versionID string
+			expected  float64
+		}{
+			{"1.2.3", 1.2},
+			{"5", 5.0},
+			{"invalid", 0},
+			{"", 0},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.versionID, func(t *testing.T) {
+				c := createTestCollector(t, []string{})
+				c.osData = &OSRelease{VersionID: tt.versionID}
+				c.extractVersion()
+				assert.Equal(t, tt.expected, c.versionValue)
+			})
+		}
+	})
+	t.Run("support end time parsing", func(t *testing.T) {
+		originalTimeParse := timeParse
+		defer func() { timeParse = originalTimeParse }()
+
+		timeParse = mockTimeParse
+
+		tests := []struct {
+			date     string
+			expected time.Time
+		}{
+			{"2025-12-31", time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)},
+			{"invalid", time.Time{}},
+			{"", time.Time{}},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.date, func(t *testing.T) {
+				c := createTestCollector(t, []string{})
+				c.osData = &OSRelease{SupportEnd: tt.date}
+				c.parseSupportEndTime()
+				assert.Equal(t, tt.expected, c.supportEndTime)
+			})
+		}
+	})
+}
+
+func TestEnvFileParser(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected OSRelease
+	}{
+		{
+			name: "basic values",
+			content: `NAME="TestOS"
+ID=testos
+VERSION_ID=1.0`,
+			expected: OSRelease{
+				Name:      "TestOS",
+				ID:        "testos",
+				VersionID: "1.0",
+			},
+		},
+		{
+			name: "quoted values",
+			content: `PRETTY_NAME="Pretty OS"
+VERSION="Version 1.0"
+HOME_URL="https://example.com"`,
+			expected: OSRelease{
+				PrettyName: "Pretty OS",
+				Version:    "Version 1.0",
+				HomeURL:    "https://example.com",
+			},
+		},
+		{
+			name: "mixed quoted and unquoted",
+			content: `ID=testos
+VERSION_ID="1.0"
+BUILD_ID=20240101`,
+			expected: OSRelease{
+				ID:        "testos",
+				VersionID: "1.0",
+				BuildID:   "20240101",
+			},
+		},
+		{
+			name: "empty values",
+			content: `NAME=""
+ID=
+VERSION_ID=`,
+			expected: OSRelease{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parser := &EnvFileParser{}
+			reader := strings.NewReader(tt.content)
+			result, err := parser.Parse(reader)
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, *result)
+		})
+	}
+	t.Run("scanner error", func(t *testing.T) {
+		errorReader := &errorReader{err: errors.New("read error")}
+		parser := &EnvFileParser{}
+		_, err := parser.Parse(errorReader)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "scanning failed")
+	})
+}
+
+func TestPlistFileParser(t *testing.T) {
+}
