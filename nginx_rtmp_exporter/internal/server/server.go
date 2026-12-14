@@ -75,6 +75,7 @@ func (s *Server) SetUp() error {
 		logrus.Errorf("SetUp error: %v", err)
 		return err
 	}
+
 	err = s.setupHttpServer()
 	if err != nil {
 		logrus.Errorf("SetUp error: %v", err)
@@ -192,6 +193,7 @@ func (s *Server) createRequest(w http.ResponseWriter, r *http.Request) *Request 
 func (s *Server) Run() error {
 	go utils.HandleSignals(s.Exit)
 	logrus.Infof("%s sucessfully setup. SetUp running.", s.Name)
+
 	logrus.Infof("Runing  %s", s.Name)
 	if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		logrus.Errorf("ListenAndServe Error: %s\n", err)
@@ -206,4 +208,53 @@ func (s *Server) PrintVersion() {
 
 func (s *Server) Stop() {
 	logrus.Info("Stopping Server")
+	logger.LogOutput("Shutting down server...")
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+
+	if err := s.server.Shutdown(ctx); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			logrus.Warn("Server shutdown timed out")
+		} else {
+			logrus.Errorf("Server Shutdown Error: %s", err)
+		}
+	} else {
+		logrus.Info("Server gracefully stopped")
+	}
+}
+
+func (s *Server) Exit() {
+	s.callback.Do(func() {
+		close(s.ExitSignal)
+	})
+}
+
+func (s *Server) parse() error {
+	kingpin.Parse()
+	return nil
+}
+
+func (s *Server) loadConfig() error {
+	content, err := os.ReadFile(*exporter.Configfile)
+	if err != nil {
+		logrus.Errorf("Failed to read config file: %v", err)
+		logrus.Info("Use default config")
+		return nil
+	}
+	err = yaml.Unmarshal(content, &s.CommonConfig)
+	if err != nil {
+		logrus.Errorf("Failed to parse config file: %v", err)
+		logrus.Info("Use default config")
+		return nil
+	}
+	logrus.Infof("Loaded config file from: %s", *exporter.Configfile)
+	logrus.Info("CommonConfig file loaded")
+	return nil
+}
+
+func safeUint64ToInt64(value uint64) int64 {
+	if value > math.MaxInt64 {
+		return int64(math.MaxInt64)
+	}
+	return int64(value)
 }
