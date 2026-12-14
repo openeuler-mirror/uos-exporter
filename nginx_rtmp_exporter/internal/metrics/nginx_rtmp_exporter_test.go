@@ -19,4 +19,6 @@ func TestFetchStatData(t *testing.T) {
 			},
 		),
 	)
+	defer server.Close()
+	collector := &NginxRtmpCollector{statURL: server.URL}
 }
