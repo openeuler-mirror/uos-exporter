@@ -24,4 +24,15 @@ func Register(metrics ...Metric) {
 }
 
 func RegisterPrometheus(reg *prometheus.Registry) {
+	reg.MustRegister(defaultReg)
+}
+
+func NewRegistry() *Registry {
+	return &Registry{
+		metrics: []Metric{},
+	}
+}
+
+func (r *Registry) Register(metrics Metric) {
+	r.mu.Lock()
 }
