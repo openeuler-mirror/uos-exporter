@@ -6,4 +6,5 @@ import (
 )
 
 var (
+	Name    = "zfs_exporter"
 )
