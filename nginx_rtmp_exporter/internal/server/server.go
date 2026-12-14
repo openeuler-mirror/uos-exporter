@@ -112,4 +112,58 @@ func (s *Server) setupCmdArg() {
 
 func (s *Server) setupHttpServer() error {
 	exporter.RegisterPrometheus(s.promReg)
+	mux := http.NewServeMux()
+	mux.Handle(s.CommonConfig.MetricsPath, s)
+	if *UseRatelimit {
+		rateLimiter, err := ratelimit.NewRateLimiter(*rateLimitInterval, *rateLimitSize)
+		if err != nil {
+			logrus.Errorf("ratelimit middleware init error: %v", err)
+		}
+		s.Use(Ratelimit(rateLimiter))
+	}
+	// Validate listen address
+	if ip := net.ParseIP(s.CommonConfig.Address); ip == nil {
+		return fmt.Errorf("invalid listen address: %s", s.CommonConfig.Address)
+	} else if ip.IsUnspecified() {
+		logrus.Warnf("listen address %s binds to all interfaces, consider using a specific IP", s.CommonConfig.Address)
+	}
+	// Validate listen port
+	if s.CommonConfig.Port < 1 || s.CommonConfig.Port > 65535 {
+		return fmt.Errorf("invalid listen port: %d, must be in range [1, 65535]", s.CommonConfig.Port)
+	}
+	addr := fmt.Sprintf("%s:%d", s.CommonConfig.Address, s.CommonConfig.Port)
+	schema := "http"
+	fmt.Fprintf(os.Stdout, "Listening and serving %s on [%s://%s]\n", s.Name, schema, addr)
+	server := &http.Server{
+		Addr:        addr,
+		Handler:     mux,
+		ReadTimeout: 15 * time.Second,
+	}
+	landConfig := LandingPageConfig{
+		Name:    s.Name,
+		Version: s.Version,
+		Links: []LandingPageLinks{
+			{
+				Text:    "Metrics",
+				Address: s.CommonConfig.MetricsPath,
+			},
+		},
+	}
+	landPage, err := NewLandingPage(landConfig)
+	if err != nil {
+		logrus.Errorf("Failed to create landing page: %v", err)
+		return err
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		landPage.ServeHTTP(w, r)
+	})
+	favicon := NewFavicon()
+	mux.Handle("/favicon.ico", favicon)
+	s.server = server
+	logrus.Infof("Server is running on %s", addr)
+	if err != nil {
+		logrus.Errorf("Configuring the exporter failed: %v", err)
+		return err
+	}
+	return nil
 }
