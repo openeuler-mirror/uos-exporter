@@ -77,6 +77,7 @@ func (s *Server) SetUp() error {
 		logrus.Errorf("SetUp error: %v", err)
 		return err
 	}
+
 	err = s.setupHttpServer()
 	if err != nil {
 		logrus.Errorf("SetUp error: %v", err)
@@ -122,8 +123,10 @@ func (s *Server) healthzHandler(w http.ResponseWriter, r *http.Request) {
 		Status:  "ok",
 		Message: fmt.Sprintf("%s is running normally.", s.getName()),
 	}
+
 	// 设置响应头为 JSON 格式
 	w.Header().Set("Content-Type", "application/json")
+
 	// 使用缓冲区编码 JSON 数据，避免部分写入问题
 	buf := new(bytes.Buffer)
 	if err := json.NewEncoder(buf).Encode(response); err != nil {
@@ -136,6 +139,7 @@ func (s *Server) healthzHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+
 	// 写入状态码并发送响应体
 	w.WriteHeader(http.StatusOK)
 	if _, err := buf.WriteTo(w); err != nil {
@@ -158,11 +162,15 @@ func (s *Server) getName() string {
 func (s *Server) setupHttpServer() error {
 	// 确保 exporter.RegisterPrometheus 被调用
 	exporter.RegisterPrometheus(s.promReg)
+
 	mux := http.NewServeMux()
 	mux.Handle(s.CommonConfig.MetricsPath, promhttp.HandlerFor(s.promReg, promhttp.HandlerOpts{}))
+
 	// 注册健康检查接口
 	mux.HandleFunc("/healthz", s.healthzHandler)
+
 	// 原有的路由注册逻辑
+
 	if *UseRatelimit {
 		rateLimiter, err := ratelimit.NewRateLimiter(*rateLimitInterval, *rateLimitSize)
 		if err != nil {
@@ -245,6 +253,7 @@ func (s *Server) createRequest(w http.ResponseWriter, r *http.Request) *Request 
 func (s *Server) Run() error {
 	go utils.HandleSignals(s.Exit)
 	logrus.Infof("%s sucessfully setup. SetUp running.", s.Name)
+
 	logrus.Infof("Runing  %s", s.Name)
 	if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		logrus.Errorf("ListenAndServe Error: %s\n", err)
@@ -255,4 +264,65 @@ func (s *Server) Run() error {
 
 func (s *Server) PrintVersion() {
 	logrus.Printf("%s version: %s\n", s.Name, s.Version)
+}
+
+func (s *Server) Stop() {
+	logrus.Info("Stopping Server")
+	logger.LogOutput("Shutting down server...")
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+
+	if err := s.server.Shutdown(ctx); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			logrus.Warn("Server shutdown timed out")
+		} else {
+			logrus.Errorf("Server Shutdown Error: %s", err)
+		}
+	} else {
+		logrus.Info("Server gracefully stopped")
+	}
+}
+
+func (s *Server) Exit() {
+	s.callback.Do(func() {
+		close(s.ExitSignal)
+	})
+}
+
+func (s *Server) parse() error {
+	kingpin.Parse()
+	return nil
+}
+
+func (s *Server) loadConfig() error {
+	content, err := os.ReadFile(*exporter.Configfile)
+	if err != nil {
+		logrus.Errorf("Failed to read config file: %v", err)
+		logrus.Info("Use default config")
+		return nil
+	}
+	err = yaml.Unmarshal(content, &s.CommonConfig)
+	if err != nil {
+		logrus.Errorf("Failed to parse config file: %v", err)
+		logrus.Info("Use default config")
+		return nil
+	}
+	logrus.Infof("Loaded config file from: %s", *exporter.Configfile)
+	logrus.Info("CommonConfig file loaded")
+
+	// 配置ipset收集器
+	ipsetCollector := metrics.GetIPSetCollector()
+	if ipsetCollector != nil {
+		ipsetCollector.SetNames(s.CommonConfig.IPSet.Names)
+		logrus.Infof("IPSet collector configured with names: %v", s.CommonConfig.IPSet.Names)
+	}
+
+	return nil
+}
+
+func safeUint64ToInt64(value uint64) int64 {
+	if value > math.MaxInt64 {
+		return int64(math.MaxInt64)
+	}
+	return int64(value)
 }
