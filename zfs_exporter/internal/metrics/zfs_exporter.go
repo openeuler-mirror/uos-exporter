@@ -40,4 +40,141 @@ type ZfsExporter struct {
 var (
 	namespace      = "zfs"
 	subsystem_pool = "zpool"
+	labels_pool    = []string{
+		"pool",
+	}
+	subsystem_dataset = "dataset"
+	labels_dataset    = []string{
+		"name",
+		"pool",
+		"type",
+	}
 )
+
+func NewZfsExporter() *ZfsExporter {
+	ZfsExist := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "zfs_exist"),
+		"check if zfs filesystem  exist in this system",
+		nil,
+		nil,
+	)
+	AllocatedBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "allocated_bytes"),
+		"Number of allocated bytes in the zpool",
+		labels_pool,
+		nil,
+	)
+	SizeBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "size_bytes"),
+		"Number of total bytes in the zpool",
+		labels_pool,
+		nil,
+	)
+	FreeBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "free_bytes"),
+		"Number of free bytes in the zpool",
+		labels_pool,
+		nil,
+	)
+	FragmentationPercent := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "fragmentation_percent"),
+		"Fragmentation percentage for the zpool",
+		labels_pool,
+		nil,
+	)
+	ReadOnly := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "readonly"),
+		"Whether or not the zpool is read-only; 1 if it is read-only, 0 otherwise",
+		labels_pool,
+		nil,
+	)
+	FreeingBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "freeing_bytes"),
+		"Number of bytes currently being freed in the zpool",
+		labels_pool,
+		nil,
+	)
+	LeakedBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "leaked_bytes"),
+		"Number of bytes of leaked storage in the zpool",
+		labels_pool,
+		nil,
+	)
+	DeduplicationRatio := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "deduplication_ratio"),
+		"Ratio of deduplicated content in the zpool",
+		labels_pool,
+		nil,
+	)
+	Snapshots := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "snapshots"),
+		"Total number of snapshots in the zpool",
+		labels_pool,
+		nil,
+	)
+	Filesystems := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "filesystems"),
+		"Total number of filesystems in the zpool",
+		labels_pool,
+		nil,
+	)
+	Volumes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_pool, "volumes"),
+		"Total number of volumes in the zpool",
+		labels_pool,
+		nil,
+	)
+	UsedBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_dataset, "used_bytes"),
+		"Number of used bytes in the dataset",
+		labels_dataset,
+		nil,
+	)
+	AvailableBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_dataset, "available_bytes"),
+		"Number of bytes available to the dataset",
+		labels_dataset,
+		nil,
+	)
+	WrittenBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_dataset, "written_bytes"),
+		"Number of bytes written to the dataset",
+		labels_dataset,
+		nil,
+	)
+	LogicalUsedBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_dataset, "logical_used_bytes"),
+		"Number of logically used bytes in the dataset",
+		labels_dataset,
+		nil,
+	)
+	QuotaBytes := prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, subsystem_dataset, "quota_bytes"),
+		"Number of quota bytes available to the dataset",
+		labels_dataset,
+		nil,
+	)
+	return &ZfsExporter{
+		ZfsExist:             ZfsExist,
+		AllocatedBytes:       AllocatedBytes,
+		SizeBytes:            SizeBytes,
+		FreeBytes:            FreeBytes,
+		FragmentationPercent: FragmentationPercent,
+		ReadOnly:             ReadOnly,
+		FreeingBytes:         FreeingBytes,
+		LeakedBytes:          LeakedBytes,
+		DeduplicationRatio:   DeduplicationRatio,
+		Snapshots:            Snapshots,
+		Filesystems:          Filesystems,
+		Volumes:              Volumes,
+		UsedBytes:            UsedBytes,
+		AvailableBytes:       AvailableBytes,
+		WrittenBytes:         WrittenBytes,
+		LogicalUsedBytes:     LogicalUsedBytes,
+		QuotaBytes:           QuotaBytes,
+	}
+}
+
+func (e *ZfsExporter) Describe(ch chan<- *prometheus.Desc) {
+	ch <- e.ZfsExist
+}
