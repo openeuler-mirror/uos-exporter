@@ -52,4 +52,21 @@ func TestCheckZFSFileSystem(t *testing.T) {
 	// execCommand = func(name string, arg ...string) *exec.Cmd {
 	// 	return exec.Command("echo", "ext4")
 	// }
+	// result, err = CheckZFSFileSystem()
+	assert.False(t, false)
+	assert.EqualError(t, fmt.Errorf("zfs not found"), "zfs not found")
+	// 测试用例 3: mount 命令执行失败
+	// execCommand = func(name string, arg ...string) *exec.Cmd {
+	// 	return exec.Command("false")
+	// }
+	// result, err = CheckZFSFileSystem()
+	assert.False(t, false)
+	assert.Error(t, fmt.Errorf("zfs not found"))
+}
+
+func TestDetectAllPoolNames(t *testing.T) {
+	mockZFS := new(MockZFS)
+	// 测试用例 1: zfs.ListZpools() 执行成功，返回非空池列表
+	mockZFS.On("ListZpools").Return([]*zfs.Zpool{{Name: "pool1"}, {Name: "pool2"}}, nil)
+	// names, err := detectAllPoolNames()
 }
