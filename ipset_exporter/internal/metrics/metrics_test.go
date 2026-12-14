@@ -17,6 +17,7 @@ func TestName(t *testing.T) {
 			expected: "ipset_exporter",
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, Name)
@@ -34,6 +35,7 @@ func TestVersion(t *testing.T) {
 			expected: "1.0.0",
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, Version)
@@ -120,6 +122,7 @@ func TestNewMetrics(t *testing.T) {
 			wantNil: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := NewMetrics(tt.fqname, tt.help, tt.labels)
@@ -236,6 +239,7 @@ func TestBaseMetrics_Collect(t *testing.T) {
 			expectPanic: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			baseMetrics := NewMetrics(tt.fqname, tt.help, tt.labels)
@@ -268,10 +272,13 @@ func TestBaseMetrics_CollectConcurrency(t *testing.T) {
 	// 测试并发收集指标
 	baseMetrics := NewMetrics("concurrent_metric", "Concurrent test metric", []string{"worker"})
 	require.NotNil(t, baseMetrics)
+
 	ch := make(chan prometheus.Metric, 100)
+	
 	// 启动多个goroutine并发收集指标
 	numWorkers := 10
 	done := make(chan bool, numWorkers)
+
 	for i := 0; i < numWorkers; i++ {
 		go func(workerID int) {
 			defer func() { done <- true }()
@@ -280,11 +287,76 @@ func TestBaseMetrics_CollectConcurrency(t *testing.T) {
 			}
 		}(i)
 	}
+
 	// 等待所有worker完成
 	for i := 0; i < numWorkers; i++ {
 		<-done
 	}
+
 	// 验证收集到的指标数量
 	close(ch)
 	count := 0
+	for range ch {
+		count++
+	}
+	
+	expectedCount := numWorkers * 10
+	assert.Equal(t, expectedCount, count, "Expected %d metrics, got %d", expectedCount, count)
 }
+
+func TestBaseMetrics_EdgeCases(t *testing.T) {
+	tests := []struct {
+		name        string
+		setupFunc   func() *baseMetrics
+		value       float64
+		labelValues []string
+		shouldPanic bool
+	}{
+		{
+			name: "mismatched label count - more values than labels",
+			setupFunc: func() *baseMetrics {
+				return NewMetrics("mismatch_metric", "Mismatch test", []string{"label1"})
+			},
+			value:       42.0,
+			labelValues: []string{"value1", "value2"},
+			shouldPanic: true,
+		},
+		{
+			name: "mismatched label count - fewer values than labels",
+			setupFunc: func() *baseMetrics {
+				return NewMetrics("mismatch_metric2", "Mismatch test 2", []string{"label1", "label2"})
+			},
+			value:       42.0,
+			labelValues: []string{"value1"},
+			shouldPanic: true,
+		},
+		{
+			name: "infinity value",
+			setupFunc: func() *baseMetrics {
+				return NewMetrics("infinity_metric", "Infinity test", []string{"label1"})
+			},
+			value:       float64(999999999999999999999.0) * float64(999999999999999999999.0),
+			labelValues: []string{"inf"},
+			shouldPanic: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			baseMetrics := tt.setupFunc()
+			require.NotNil(t, baseMetrics)
+
+			ch := make(chan prometheus.Metric, 1)
+
+			if tt.shouldPanic {
+				assert.Panics(t, func() {
+					baseMetrics.collect(ch, tt.value, tt.labelValues)
+				})
+			} else {
+				assert.NotPanics(t, func() {
+					baseMetrics.collect(ch, tt.value, tt.labelValues)
+				})
+			}
+		})
+	}
+} 
