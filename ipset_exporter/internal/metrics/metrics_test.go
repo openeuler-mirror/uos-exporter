@@ -271,4 +271,20 @@ func TestBaseMetrics_CollectConcurrency(t *testing.T) {
 	ch := make(chan prometheus.Metric, 100)
 	// 启动多个goroutine并发收集指标
 	numWorkers := 10
+	done := make(chan bool, numWorkers)
+	for i := 0; i < numWorkers; i++ {
+		go func(workerID int) {
+			defer func() { done <- true }()
+			for j := 0; j < 10; j++ {
+				baseMetrics.collect(ch, float64(workerID*10+j), []string{string(rune('A' + workerID))})
+			}
+		}(i)
+	}
+	// 等待所有worker完成
+	for i := 0; i < numWorkers; i++ {
+		<-done
+	}
+	// 验证收集到的指标数量
+	close(ch)
+	count := 0
 }
