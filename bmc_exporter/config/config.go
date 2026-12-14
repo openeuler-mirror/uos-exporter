@@ -38,6 +38,7 @@ func init() {
 			*ScrapeUrl = DefaultSettings.ScrapeUri
 		}
 	}
+
 	if *Insecure {
 		logrus.Warn("Insecure mode enabled, this is not recommended for production use.")
 	}
@@ -71,6 +72,7 @@ type Config struct {
 // }
 
 func LoadBMCConfig(path string) (*Config, error) {
+
 	cleanPath := filepath.Clean(path)
 	// 限制文件扩展名
 	ext := filepath.Ext(cleanPath)
@@ -86,12 +88,39 @@ func LoadBMCConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("无法打开配置文件: %v", err)
 	}
 	defer file.Close()
+
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil, fmt.Errorf("读取配置失败: %v", err)
 	}
+
 	var cfg Config // 改为完整配置结构
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("解析YAML失败: %v", err)
 	}
+
+	if cfg.BMC == nil {
+		return nil, fmt.Errorf("bmc config is required")
+	}
+	if cfg.BMC.Password == "" {
+		return nil, fmt.Errorf("bmc password is required")
+	}
+
+	// 设置BMC默认超时
+	if cfg.BMC.Timeout == 0 {
+		cfg.BMC.Timeout = 10 * time.Second
+	}
+
+	if cfg.BMC.CacheTTL == 0 {
+		cfg.BMC.CacheTTL = 30 * time.Second
+	}
+
+	return &cfg, nil
+}
+
+func (c *Config) GetBMC() *BMCConfig {
+	if c.BMC == nil {
+		return &BMCConfig{} // 返回空配置防止panic
+	}
+	return c.BMC
 }
