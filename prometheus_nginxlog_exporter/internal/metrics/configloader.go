@@ -242,4 +242,203 @@ func (c *NamespaceConfig) MustCompile() {
 // ResolveDeprecations converts any values from depreated fields into the new
 // structures
 func (c *NamespaceConfig) ResolveDeprecations() {
+	if len(c.SourceFiles) > 0 {
+		c.SourceData.Files = FileSource(c.SourceFiles)
+	}
+}
+
+// ResolveGlobs finds globs in file sources and expand them to the actual
+// list of files
+func (c *NamespaceConfig) ResolveGlobs(logger *Logger) error {
+	if len(c.SourceData.Files) > 0 {
+		resolvedFiles := make([]string, 0)
+		for _, sf := range c.SourceData.Files {
+			if strings.Contains(sf, "*") {
+				matches, err := filepath.Glob(sf)
+				if err != nil {
+					return err
+				}
+				logger.Infof("Resolved globs %v to %v", sf, matches)
+				resolvedFiles = append(resolvedFiles, matches...)
+			} else {
+				logger.Warnf("No globs for %v", sf)
+				resolvedFiles = append(resolvedFiles, sf)
+			}
+		}
+
+		// update fields with new list of files
+		c.SourceData.Files = resolvedFiles
+		c.SourceFiles = resolvedFiles
+	}
+	return nil
+}
+
+// Compile compiles the configuration (mostly regular expressions that are used
+// in configuration variables) for later use
+func (c *NamespaceConfig) Compile() error {
+	for i := range c.RelabelConfigs {
+		if err := c.RelabelConfigs[i].Compile(); err != nil {
+			return err
+		}
+	}
+	if c.NamespaceLabelName != "" {
+		c.NamespaceLabels = make(map[string]string)
+		c.NamespaceLabels[c.NamespaceLabelName] = c.Name
+	}
+	c.OrderLabels()
+	c.NamespacePrefix = c.Name
+	if c.MetricsOverride != nil {
+		c.NamespacePrefix = c.MetricsOverride.Prefix
+	}
+	return nil
+}
+
+// OrderLabels builds two lists of label keys and values, ordered by label name
+func (c *NamespaceConfig) OrderLabels() {
+	keys := make([]string, 0, len(c.Labels))
+	values := make([]string, len(c.Labels))
+	for k := range c.Labels {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for i, k := range keys {
+		values[i] = c.Labels[k]
+	}
+	c.OrderedLabelNames = keys
+	c.OrderedLabelValues = values
+}
+
+func (f FileFormat) String() string {
+	switch f {
+	case TypeHCL:
+		return "HCL"
+	case TypeYAML:
+		return "YAML"
+	default:
+		return fmt.Sprintf("UnknownFormat(%d)", f)
+	}
+}
+
+// LoadConfigFile fills a configuration object (passed as parameter) with
+// values read from a configuration file (pass as parameter by filename). The
+// configuration file needs to be in HCL format.
+func LoadConfigFile(logger *Logger, config *Config, filename string) error {
+	cleanFilename := filepath.Clean(filename)
+	var typ FileFormat
+	if strings.EqualFold(filepath.Ext(cleanFilename), ".hcl") {
+		typ = TypeHCL
+	} else if strings.EqualFold(filepath.Ext(cleanFilename), ".yaml") || strings.EqualFold(filepath.Ext(cleanFilename), ".yml") {
+		typ = TypeYAML
+	} else {
+		return fmt.Errorf("config file '%s' has unsupported file type", cleanFilename)
+	}
+	reader, err := os.Open(cleanFilename)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	if strings.HasSuffix(filename, ".hcl") {
+		typ = TypeHCL
+	} else if strings.HasSuffix(filename, ".yaml") || strings.HasSuffix(filename, ".yml") {
+		typ = TypeYAML
+	} else {
+		return fmt.Errorf("config file '%s' has unsupported file type", filename)
+	}
+	return LoadConfigStream(logger, config, reader, typ)
+}
+
+// LoadConfigStream fills a configuration object (passed as parameter) with
+// values read from a Reader interface (passed as parameter).
+func LoadConfigStream(logger *Logger, config *Config, stream io.Reader, typ FileFormat) error {
+	if logger == nil {
+		return fmt.Errorf("logger cannot be nil")
+	}
+	if config == nil {
+		return fmt.Errorf("config cannot be nil")
+	}
+	if stream == nil {
+		return fmt.Errorf("stream reader cannot be nil")
+	}
+	logger.Debug("Starting configuration loading process",
+		zap.String("file_format", typ.String()),
+	)
+	var loadErr error
+	switch typ {
+	case TypeHCL:
+		logger.Debug("Loading HCL configuration")
+		loadErr = LoadConfigHCL(config, stream)
+		if loadErr != nil {
+			logger.Error("Failed to load HCL configuration",
+				zap.Error(loadErr),
+			)
+			return fmt.Errorf("HCL configuration load failed: %w", loadErr)
+		}
+
+	case TypeYAML:
+		logger.Debug("Loading YAML configuration")
+		loadErr = LoadConfigYAML(config, stream)
+		if loadErr != nil {
+			logger.Error("Failed to load YAML configuration",
+				zap.Error(loadErr),
+			)
+			return fmt.Errorf("YAML configuration load failed: %w", loadErr)
+		}
+
+	default:
+		errMsg := fmt.Sprintf("Unsupported configuration type: %d", typ)
+		logger.Error(errMsg)
+		return fmt.Errorf(errMsg)
+	}
+	if err := validateConfigStructure(config); err != nil {
+		logger.Error("Configuration structure validation failed",
+			zap.Error(err),
+		)
+		return fmt.Errorf("configuration structure invalid: %w", err)
+	}
+	logger.Debug("Processing configuration namespaces",
+		zap.Int("namespace_count", len(config.Namespaces)),
+	)
+	for i := range config.Namespaces {
+		ns := &config.Namespaces[i]
+
+		logger.Debug("Processing namespace",
+			zap.String("namespace", ns.Name),
+		)
+
+		logger.Debug("Resolving deprecations for namespace",
+			zap.String("namespace", ns.Name),
+		)
+		ns.ResolveDeprecations()
+
+		logger.Debug("Resolving glob patterns for namespace",
+			zap.String("namespace", ns.Name),
+		)
+		if err := ns.ResolveGlobs(logger); err != nil {
+			logger.Error("Failed to resolve glob patterns",
+				zap.String("namespace", ns.Name),
+				zap.Error(err),
+			)
+			return fmt.Errorf("failed to resolve globs for namespace %s: %w", ns.Name, err)
+		}
+
+		if err := validateNamespace(ns); err != nil {
+			logger.Error("Namespace validation failed",
+				zap.String("namespace", ns.Name),
+				zap.Error(err),
+			)
+			return fmt.Errorf("namespace %s validation failed: %w", ns.Name, err)
+		}
+	}
+	logger.Info("Configuration loaded successfully",
+		zap.String("file_format", typ.String()),
+		zap.Int("namespace_count", len(config.Namespaces)),
+	)
+	return nil
+}
+
+func validateConfigStructure(config *Config) error {
+	if config == nil {
+		return fmt.Errorf("config is nil")
+	}
+	return nil
 }
