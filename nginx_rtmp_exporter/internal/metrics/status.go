@@ -17,4 +17,5 @@ type Status struct {
 }
 
 func NewStatus(fqname, help string, labels []string) *Status {
+	return &Status{NewMetrics(fqname, help, labels)}
 }
