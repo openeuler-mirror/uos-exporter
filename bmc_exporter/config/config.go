@@ -16,4 +16,30 @@ import (
 
 var (
 	ScrapeUrl       *string
+	Insecure        *bool
+	DefaultSettings = Settings{
+		//ScrapeUri: "http://127.0.0.1:24220/api/plugins.json",
+		Insecure: false,
+	}
 )
+
+func init() {
+	ScrapeUrl = kingpin.Flag("scrape_uri",
+		"Scrape URI").
+		Short('s').
+		String()
+	Insecure = kingpin.Flag("insecure",
+		"Ignore server certificate if using https, Default: false.").
+		Bool()
+	if *ScrapeUrl != "" {
+		if err := utils.ValidateURI(*ScrapeUrl); err != nil {
+			logrus.Warnf("Invalid scrape uri: %s", err)
+			logrus.Warnf("Use default scrape uri: %s", DefaultSettings.ScrapeUri)
+			*ScrapeUrl = DefaultSettings.ScrapeUri
+		}
+	}
+
+	if *Insecure {
+		logrus.Warn("Insecure mode enabled, this is not recommended for production use.")
+	}
+}
