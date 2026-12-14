@@ -50,6 +50,7 @@ type ClickhouseConfig struct {
 }
 
 func LoadClickhouseConfig(path string) (*ClickhouseConfig, error) {
+
 	cleanPath := filepath.Clean(path)
 	// 限制文件扩展名
 	ext := filepath.Ext(cleanPath)
@@ -60,14 +61,17 @@ func LoadClickhouseConfig(path string) (*ClickhouseConfig, error) {
 	if !strings.HasPrefix(cleanPath, configDir) {
 		return nil, fmt.Errorf("config file must be located within %s", configDir)
 	}
+
 	data, err := os.ReadFile(cleanPath)
 	if err != nil {
 		return nil, err
 	}
+
 	var config ClickhouseConfig
 	if err := yaml.Unmarshal(data, &config); err != nil {
 		return nil, err
 	}
+
 	return &config, nil
 }
 
@@ -87,4 +91,21 @@ func (e *ClickhouseExporter) Describe(ch chan<- *prometheus.Desc) {
 	e.metrics_uri_exporer.Describe(ch)
 	e.async_metrics_exporter.Describe(ch)
 	e.events_uri_exporter.Describe(ch)
+
+}
+
+func (e *ClickhouseExporter) Collect(ch chan<- prometheus.Metric) {
+	// log.Println("run here Collect")
+	config, err := LoadClickhouseConfig("/etc/uos-exporter/clickhouse-exporter.yaml")
+	if err != nil {
+		fmt.Printf("Error get clickhouse URI %v\n", err)
+	} else {
+		URI = config.Uri
+	}
+
+	e.disk_metrics_exporter.Collect(ch)
+	e.parts_uri_exporter.Collect(ch)
+	e.metrics_uri_exporer.Collect(ch)
+	e.async_metrics_exporter.Collect(ch)
+	e.events_uri_exporter.Collect(ch)
 }
