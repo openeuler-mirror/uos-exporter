@@ -50,4 +50,22 @@ type ClickhouseConfig struct {
 }
 
 func LoadClickhouseConfig(path string) (*ClickhouseConfig, error) {
+	cleanPath := filepath.Clean(path)
+	// 限制文件扩展名
+	ext := filepath.Ext(cleanPath)
+	if ext != ".yaml" && ext != ".yml" && ext != "" {
+		return nil, fmt.Errorf("invalid file extension: only .yaml or .yml files are allowed")
+	}
+	configDir := "/etc/uos-exporter"
+	if !strings.HasPrefix(cleanPath, configDir) {
+		return nil, fmt.Errorf("config file must be located within %s", configDir)
+	}
+	data, err := os.ReadFile(cleanPath)
+	if err != nil {
+		return nil, err
+	}
+	var config ClickhouseConfig
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		return nil, err
+	}
 }
