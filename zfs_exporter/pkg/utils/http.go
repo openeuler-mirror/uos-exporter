@@ -7,4 +7,7 @@ import (
 
 func ValidateURI(uri string) error {
 	parsedURL, err := url.ParseRequestURI(uri)
+	if err != nil {
+		return fmt.Errorf("invalid URI format: %w", err)
+	}
 }
