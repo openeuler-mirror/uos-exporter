@@ -33,3 +33,7 @@ func init() {
 		Default("/etc/uos-exporter/nginx-rtmp-exporter.yaml").
 		String()
 }
+
+type Config struct {
+	Logging     logger.Config `yaml:"log"`
+}
