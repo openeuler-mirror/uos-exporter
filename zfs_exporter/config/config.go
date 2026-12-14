@@ -31,10 +31,13 @@ func init() {
 			*ScrapeUrl = DefaultSettings.ScrapeUri
 		}
 	}
+
 	if *Insecure {
 		logrus.Warn("Insecure mode enabled, this is not recommended for production use.")
 	}
 }
 
 type Settings struct {
+	ScrapeUri string `yaml:"scrape_uri"`
+	Insecure  bool   `yaml:"insecure"`
 }
