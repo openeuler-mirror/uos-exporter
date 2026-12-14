@@ -19,6 +19,8 @@ import (
 )
 
 var statURL = kingpin.Flag("stat_url", "STAT URL to fetch NGINX-RTMP status").
+		Default("http://localhost:8080/stat").
+		String()
 		
 func init() {
 	// 注册 Prometheus 采集器
@@ -102,6 +104,7 @@ func NewNginxRtmpCollector() *NginxRtmpCollector {
 		statURL: *statURL,
 		metrics: make(map[string]*baseMetrics),
 	}
+
 	// 初始化所有指标
 	collector.metrics["uptime"] = NewMetrics(
 		"nginx_rtmp_uptime_seconds",
@@ -143,6 +146,7 @@ func NewNginxRtmpCollector() *NginxRtmpCollector {
 		"Bandwidth usage for each stream",
 		[]string{"application", "stream", "type"},
 	)
+
 	return collector
 }
 
@@ -156,10 +160,12 @@ func (c *NginxRtmpCollector) Collect(ch chan<- prometheus.Metric) {
 	// 	)
 	// 	return
 	// }
+
 	// if !supported {
 	// 	logrus.Warn("NGINX-RTMP module is not enabled")
 	// 	return
 	// }
+
 	// 读取 rtmp_stat 数据
 	data, err := c.fetchStatData()
 	if err != nil {
@@ -169,6 +175,7 @@ func (c *NginxRtmpCollector) Collect(ch chan<- prometheus.Metric) {
 		)
 		return
 	}
+
 	// 更新 Prometheus 指标
 	c.metrics["uptime"].collect(
 		ch,
@@ -200,6 +207,7 @@ func (c *NginxRtmpCollector) Collect(ch chan<- prometheus.Metric) {
 		float64(data.BytesOut),
 		nil,
 	)
+
 	for _, server := range data.Server {
 		for _, app := range server.Application {
 			for _, stream := range app.Active {
@@ -247,10 +255,12 @@ func (c *NginxRtmpCollector) fetchStatData() (*RtmpStat, error) {
 		// 	c.statURL,
 		// )
 	}
+
 	// 创建带有超时的 HTTP 客户端
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 	}
+
 	// 执行 HTTP 请求
 	resp, err := client.Get(c.statURL)
 	if err != nil {
@@ -261,6 +271,7 @@ func (c *NginxRtmpCollector) fetchStatData() (*RtmpStat, error) {
 		)
 	}
 	defer resp.Body.Close()
+
 	// 检查响应状态码
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf(
@@ -269,6 +280,58 @@ func (c *NginxRtmpCollector) fetchStatData() (*RtmpStat, error) {
 			resp.StatusCode,
 		)
 	}
+
 	// 读取响应体
 	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"failed to read response body from %s: %v",
+			c.statURL,
+			err,
+		)
+	}
+
+	logrus.Debugln("Nginx 状态数据:", string(body))
+	// 解析 XML
+	var stat RtmpStat
+	err = xml.Unmarshal(body, &stat)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"failed to unmarshal XML from %s: %v",
+			c.statURL,
+			err,
+		)
+	}
+
+	return &stat, nil
+}
+
+func checkNginxRTMPModule() (bool, error) {
+	// 执行 nginx -V 命令
+	cmd := exec.Command("nginx", "-V")
+	var out bytes.Buffer
+	var stderr bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &stderr
+
+	err := cmd.Run()
+	if err != nil {
+		return false, fmt.Errorf(
+			"执行 nginx -V 失败: %v, stderr: %s",
+			err,
+			stderr.String(),
+		)
+	}
+
+	// 解析输出内容（nginx -V 的输出通常在 stderr 中）
+	output := stderr.String()
+	logrus.Debugln("Nginx 编译信息:", output)
+
+	// 检查是否包含 RTMP 模块
+	if strings.Contains(output, "--add-module") &&
+		strings.Contains(output, "rtmp") {
+		return true, nil
+	}
+
+	return false, nil
 }
