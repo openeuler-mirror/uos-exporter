@@ -177,4 +177,39 @@ func NewZfsExporter() *ZfsExporter {
 
 func (e *ZfsExporter) Describe(ch chan<- *prometheus.Desc) {
 	ch <- e.ZfsExist
+	ch <- e.ZfsExist
+	ch <- e.AllocatedBytes
+	ch <- e.SizeBytes
+	ch <- e.FreeBytes
+	ch <- e.FragmentationPercent
+	ch <- e.ReadOnly
+	ch <- e.FreeingBytes
+	ch <- e.LeakedBytes
+	ch <- e.DeduplicationRatio
+	ch <- e.Snapshots
+	ch <- e.Filesystems
+	ch <- e.Volumes
+	ch <- e.UsedBytes
+	ch <- e.AvailableBytes
+	ch <- e.WrittenBytes
+	ch <- e.LogicalUsedBytes
+	ch <- e.QuotaBytes
+}
+
+func (e *ZfsExporter) Collect(ch chan<- prometheus.Metric) {
+	// log.Println("run here Collect")
+	e.ZfsCollect(ch)
+}
+
+func (e *ZfsExporter) checkZFSFileSystem(ch chan<- prometheus.Metric) bool {
+	isExists, err := CheckZFSFileSystem()
+	if err != nil {
+		log.Printf("failed to detect zfs filesystem : %v", err)
+		ch <- prometheus.MustNewConstMetric(
+			e.ZfsExist,
+			prometheus.GaugeValue,
+			0,
+		)
+		return false
+	}
 }
