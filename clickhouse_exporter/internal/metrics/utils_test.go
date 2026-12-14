@@ -128,4 +128,26 @@ func TestParseEventsURIResponse(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("event1 123.45\nevent2 678.90"))
 	}))
+	defer ts.Close()
+	e := &EventsURIExporter{}
+	result, err := e.parseEventsURIResponse(ts.URL)
+	if err != nil {
+		t.Errorf("parseEventsURIResponse returned unexpected error: %v", err)
+	}
+	if result == nil {
+		t.Errorf("parseEventsURIResponse returned nil result")
+	}
+}
+
+func TestParseMetricsURIResponse(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("metric1 123.45\nmetric2 678.90"))
+	}))
+	defer ts.Close()
+	e := &MetricsURIExporter{}
+	result, err := e.parseMetricsURIResponse(ts.URL)
+	if err != nil {
+		t.Errorf("parseMetricsURIResponse returned unexpected error: %v", err)
+	}
 }
