@@ -56,4 +56,34 @@ type RtmpStat struct {
 	BytesIn      MyInt        `xml:"bytes_in"`
 	BwOut        MyInt        `xml:"bw_out"`
 	BytesOut     MyInt        `xml:"bytes_out"`
+	Server       []ServerStat `xml:"server"`
+}
+
+type ServerStat struct {
+	Application []ApplicationStat `xml:"application"`
+}
+
+type ApplicationStat struct {
+	Name       string       `xml:"name"`
+	Live       MyInt        `xml:"live"`
+	Nclients   MyInt        `xml:"nclients"`
+	Publishing MyInt        `xml:"publishing"`
+	Active     []StreamStat `xml:"active>stream"`
+}
+
+type StreamStat struct {
+	Name     string       `xml:"name"`
+	Time     MyInt        `xml:"time"`
+	BwIn     MyInt        `xml:"bw_in"`
+	BytesIn  MyInt        `xml:"bytes_in"`
+	BwOut    MyInt        `xml:"bw_out"`
+	BytesOut MyInt        `xml:"bytes_out"`
+	BwAudio  MyInt        `xml:"bw_audio"`
+	BwVideo  MyInt        `xml:"bw_video"`
+	Clients  []ClientStat `xml:"client"`
+}
+
+type ClientStat struct {
+	ID      MyInt  `xml:"id"`
+	Address string `xml:"address"`
 }
