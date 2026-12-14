@@ -34,3 +34,20 @@ var (
 		Timeout: 30 * time.Second,
 	}
 )
+
+// Exporter collects clickhouse stats from the given URI and exports them using
+// the prometheus metrics package.
+type ClickhouseExporter struct {
+	disk_metrics_exporter  *DiskMetricsExporter
+	parts_uri_exporter     *PartsURIExporter
+	metrics_uri_exporer    *MetricsURIExporter
+	async_metrics_exporter *AsyncMetricsExporter
+	events_uri_exporter    *EventsURIExporter
+}
+
+type ClickhouseConfig struct {
+	Uri string `yaml:"clickhouse_uri"`
+}
+
+func LoadClickhouseConfig(path string) (*ClickhouseConfig, error) {
+}
