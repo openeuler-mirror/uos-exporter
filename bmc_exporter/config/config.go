@@ -54,4 +54,27 @@ type BMCConfig struct {
 	Password string        `yaml:"password"`
 	Timeout  time.Duration `yaml:"timeout"`
 	Retries  int           `yaml:"retries"`
+	CacheTTL time.Duration `yaml:"cache_ttl"`
+	// Power    PowerConfig   `yaml:"power"`
+}
+
+type Config struct {
+	BMC *BMCConfig `yaml:"bmc"`
+}
+
+// type PowerConfig struct {
+// 	RefreshInterval  time.Duration `yaml:"refresh_interval"`
+// 	VoltageThreshold struct {
+// 		Min float64 `yaml:"min"`
+// 		Max float64 `yaml:"max"`
+// 	} `yaml:"voltage_threshold"`
+// }
+
+func LoadBMCConfig(path string) (*Config, error) {
+	cleanPath := filepath.Clean(path)
+	// 限制文件扩展名
+	ext := filepath.Ext(cleanPath)
+	if ext != ".yaml" && ext != ".yml" && ext != "" {
+		return nil, fmt.Errorf("invalid file extension: only .yaml or .yml files are allowed")
+	}
 }
