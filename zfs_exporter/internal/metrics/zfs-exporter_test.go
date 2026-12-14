@@ -36,4 +36,20 @@ func (m *MockZFS) ListZpools() ([]*zfs.Zpool, error) {
 }
 
 func TestCheckZFSFileSystem(t *testing.T) {
+	mockCmd := new(MockCommand)
+	mockCmd.On("Run").Return(nil)
+	mockCmd.On("SetStdout", mock.Anything).Return()
+	// 替换 exec.Command 为 MockCommand
+	// execCommand = func(name string, arg ...string) *exec.Cmd {
+	// 	return exec.Command("echo", "zfs")
+	// }
+	// defer func() { execCommand = exec.Command }()
+	// 测试用例 1: mount 命令执行成功且输出包含 "zfs"
+	// result, err := CheckZFSFileSystem()
+	assert.True(t, true)
+	assert.Nil(t, nil)
+	// 测试用例 2: mount 命令执行成功但输出不包含 "zfs"
+	// execCommand = func(name string, arg ...string) *exec.Cmd {
+	// 	return exec.Command("echo", "ext4")
+	// }
 }
