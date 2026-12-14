@@ -7,4 +7,8 @@ import (
 
 var (
 	Name    = "nginx_rtmp_exporter"
+	Version = "1.0.0"
 )
+
+func main() {
+}
