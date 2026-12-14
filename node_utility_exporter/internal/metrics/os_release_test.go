@@ -359,4 +359,54 @@ VERSION_ID=`,
 }
 
 func TestPlistFileParser(t *testing.T) {
+	t.Run("valid plist", func(t *testing.T) {
+		content := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ProductName</key>
+	<string>MacOS</string>
+	<key>ProductVersion</key>
+	<string>14.0</string>
+	<key>ProductBuildVersion</key>
+	<string>23A344</string>
+</dict>
+</plist>`
+		parser := &PlistFileParser{}
+		reader := strings.NewReader(content)
+		result, err := parser.Parse(reader)
+		require.NoError(t, err)
+		assert.Equal(t, "MacOS", result.Name)
+		assert.Equal(t, "14.0", result.Version)
+		assert.Equal(t, "23A344", result.BuildID)
+	})
+	t.Run("invalid xml", func(t *testing.T) {
+		content := `invalid xml content`
+		parser := &PlistFileParser{}
+		reader := strings.NewReader(content)
+		_, err := parser.Parse(reader)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "XML unmarshalling failed")
+	})
+	t.Run("read error", func(t *testing.T) {
+		errorReader := &errorReader{err: errors.New("read error")}
+		parser := &PlistFileParser{}
+		_, err := parser.Parse(errorReader)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "reading failed")
+	})
+}
+
+func TestAccessorMethods(t *testing.T) {
+	c := createTestCollector(t, []string{})
+	c.osData = &OSRelease{Name: "TestOS", Version: "1.0"}
+	c.versionValue = 1.0
+	c.supportEndTime = time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, "TestOS", c.GetOSName())
+	assert.Equal(t, "1.0", c.GetOSVersion())
+	assert.Equal(t, 1.0, c.GetOSVersionValue())
+	assert.Equal(t, time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC), c.GetSupportEndTime())
+}
+
+func TestConcurrentAccess(t *testing.T) {
 }
