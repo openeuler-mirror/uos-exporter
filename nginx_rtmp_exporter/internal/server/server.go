@@ -65,4 +65,51 @@ func (s *Server) SetUp() error {
 		logrus.Errorf("Parsing command line arguments failed: %v", err)
 		return err
 	}
+	err = s.loadConfig()
+	if err != nil {
+		logrus.Errorf("Loading config file failed: %v", err)
+		return err
+	}
+	err = s.setupLog()
+	if err != nil {
+		logrus.Errorf("SetUp error: %v", err)
+		return err
+	}
+	err = s.setupHttpServer()
+	if err != nil {
+		logrus.Errorf("SetUp error: %v", err)
+		return err
+	}
+	err = exporter.Unpack(&s.ExporterConfig)
+	if err != nil {
+		logrus.Error("Failed to unpack config: ", err)
+		logrus.Info("Use default config")
+	}
+	if config.ScrapeUrl != nil {
+		logrus.Info("Using command-line parameters to override configuration parameters")
+		s.ExporterConfig.ScrapeUri = *config.ScrapeUrl
+	}
+	return nil
+}
+
+func (s *Server) setupLog() error {
+	size, err := humanize.ParseBytes(s.CommonConfig.Logging.MaxSize)
+	if err != nil {
+		logrus.Errorf("Parsing log size failed: %v", err)
+		return err
+	}
+	logConfig := logger.NewConfig(s.CommonConfig.Logging.Level, s.CommonConfig.Logging.LogPath, safeUint64ToInt64(size), s.CommonConfig.Logging.MaxAge)
+	logger.Init(logConfig)
+	return nil
+}
+
+func (s *Server) setupCmdArg() {
+	if config.ScrapeUrl != nil {
+		logrus.Info("Using command-line parameters to override configuration parameters")
+		s.ExporterConfig.ScrapeUri = *config.ScrapeUrl
+	}
+}
+
+func (s *Server) setupHttpServer() error {
+	exporter.RegisterPrometheus(s.promReg)
 }
