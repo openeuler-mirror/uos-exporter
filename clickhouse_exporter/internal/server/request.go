@@ -10,3 +10,8 @@ type Request struct {
 	Error          error
 	handlers       []HandlerFunc
 }
+
+type HandlerFunc func(ctx *Request)
+
+func NewRequest(w http.ResponseWriter, r *http.Request) *Request {
+}
