@@ -11,4 +11,8 @@ func Run(name string, version string) error {
 	s := server.NewServer(name, version)
 	s.PrintVersion()
 	err := s.SetUp()
+	if err != nil {
+		logrus.Errorf("SetUp error: %v", err)
+		return err
+	}
 }
