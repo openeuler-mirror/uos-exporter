@@ -37,4 +37,9 @@ func init() {
 
 type IPSetConfig struct {
 	UpdateInterval int      `yaml:"update_interval"`
+	Names          []string `yaml:"names"`
+}
+
+type Config struct {
+	Logging     logger.Config `yaml:"log"`
 }
