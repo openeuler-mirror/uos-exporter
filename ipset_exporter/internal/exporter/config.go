@@ -27,3 +27,14 @@ var (
 		},
 	}
 )
+
+func init() {
+	Configfile = kingpin.Flag("config", "Configuration file").
+		Short('c').
+		Default("/etc/uos-exporter/ipset-exporter.yaml").
+		String()
+}
+
+type IPSetConfig struct {
+	UpdateInterval int      `yaml:"update_interval"`
+}
