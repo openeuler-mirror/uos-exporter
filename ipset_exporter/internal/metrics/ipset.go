@@ -31,4 +31,15 @@ func NewIPSetCount(fqname, help string, labels []string) *IPSetCount {
 
 // SetNames 设置要收集的ipset名称列表
 func (isc *IPSetCount) SetNames(names []string) {
+	if len(names) > 0 {
+		isc.names = names
+	}
 }
+
+// GetCollector 获取全局的ipset收集器实例
+func GetIPSetCollector() *IPSetCount {
+	return ipsetCollector
+}
+
+func (isc *IPSetCount) Collect(ch chan<- prometheus.Metric) {
+} 
