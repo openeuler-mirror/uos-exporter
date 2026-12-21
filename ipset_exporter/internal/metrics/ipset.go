@@ -14,4 +14,10 @@ func init() {
 	ipsetCollector = NewIPSetCount("ipset_count",
 		"The total number of ipset entries",
 		[]string{"set"})
+	exporter.Register(ipsetCollector)
+}
+
+type IPSetCount struct {
+	*baseMetrics
+	names []string
 }
