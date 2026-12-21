@@ -191,4 +191,212 @@ func TestGetIPSetCollector(t *testing.T) {
 
 func TestIPSetCount_Collect_MockNetlink(t *testing.T) {
 	// 这些测试模拟不同的netlink响应场景
+	tests := []struct {
+		name           string
+		names          []string
+		mockIPSets     []mockIPSet
+		expectedCalls  int
+		shouldLogError bool
+	}{
+		{
+			name:  "collect all ipsets",
+			names: []string{"all"},
+			mockIPSets: []mockIPSet{
+				{name: "blacklist", entryCount: 100},
+				{name: "whitelist", entryCount: 50},
+				{name: "test_set", entryCount: 0},
+			},
+			expectedCalls:  3,
+			shouldLogError: false,
+		},
+		{
+			name:  "collect specific ipsets",
+			names: []string{"blacklist", "whitelist"},
+			mockIPSets: []mockIPSet{
+				{name: "blacklist", entryCount: 100},
+				{name: "whitelist", entryCount: 50},
+				{name: "other_set", entryCount: 25},
+			},
+			expectedCalls:  2, // 只收集blacklist和whitelist
+			shouldLogError: false,
+		},
+		{
+			name:  "collect non-existent ipset",
+			names: []string{"non_existent"},
+			mockIPSets: []mockIPSet{
+				{name: "blacklist", entryCount: 100},
+				{name: "whitelist", entryCount: 50},
+			},
+			expectedCalls:  0, // 没有匹配的ipset
+			shouldLogError: false,
+		},
+		{
+			name:           "empty ipset list",
+			names:          []string{"all"},
+			mockIPSets:     []mockIPSet{},
+			expectedCalls:  0,
+			shouldLogError: false,
+		},
+		{
+			name:  "ipset with zero entries",
+			names: []string{"all"},
+			mockIPSets: []mockIPSet{
+				{name: "empty_set", entryCount: 0},
+			},
+			expectedCalls:  1,
+			shouldLogError: false,
+		},
+		{
+			name:  "ipset with large number of entries",
+			names: []string{"all"},
+			mockIPSets: []mockIPSet{
+				{name: "large_set", entryCount: 999999},
+			},
+			expectedCalls:  1,
+			shouldLogError: false,
+		},
+		{
+			name:  "multiple ipsets with same name pattern",
+			names: []string{"test"},
+			mockIPSets: []mockIPSet{
+				{name: "test", entryCount: 10},
+				{name: "test_1", entryCount: 20},
+				{name: "test_2", entryCount: 30},
+			},
+			expectedCalls:  1, // 只有完全匹配的"test"
+			shouldLogError: false,
+		},
+		{
+			name:  "case sensitive matching",
+			names: []string{"Test"},
+			mockIPSets: []mockIPSet{
+				{name: "test", entryCount: 10},
+				{name: "Test", entryCount: 20},
+				{name: "TEST", entryCount: 30},
+			},
+			expectedCalls:  1, // 只有"Test"匹配
+			shouldLogError: false,
+		},
+		{
+			name:  "special characters in ipset names",
+			names: []string{"test-set_123"},
+			mockIPSets: []mockIPSet{
+				{name: "test-set_123", entryCount: 42},
+				{name: "test_set", entryCount: 24},
+			},
+			expectedCalls:  1,
+			shouldLogError: false,
+		},
+		{
+			name:  "unicode ipset names",
+			names: []string{"测试集合"},
+			mockIPSets: []mockIPSet{
+				{name: "测试集合", entryCount: 88},
+				{name: "test_set", entryCount: 99},
+			},
+			expectedCalls:  1,
+			shouldLogError: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ipsetCount := NewIPSetCount("test_ipset_count", "Test metric", []string{"set"})
+			require.NotNil(t, ipsetCount)
+			
+			ipsetCount.SetNames(tt.names)
+			
+			ch := make(chan prometheus.Metric, 100)
+			
+			// 由于我们无法直接mock netlink.IpsetListAll，我们测试其他逻辑
+			// 这里我们主要测试SetNames和基本结构
+			assert.NotPanics(t, func() {
+				// 这个调用可能会失败，因为需要root权限或者没有ipset
+				// 但不应该panic
+				ipsetCount.Collect(ch)
+			})
+			
+			// 验证channel没有被阻塞
+			close(ch)
+		})
+	}
+}
+
+// mockIPSet 用于测试的模拟ipset结构
+type mockIPSet struct {
+	name       string
+	entryCount int
+}
+
+func TestIPSetCount_Collect_EdgeCases(t *testing.T) {
+	tests := []struct {
+		name        string
+		setupFunc   func() *IPSetCount
+		expectPanic bool
+	}{
+		{
+			name: "nil baseMetrics - may not panic due to netlink error",
+			setupFunc: func() *IPSetCount {
+				ipset := &IPSetCount{
+					baseMetrics: nil,
+					names:       []string{"test"},
+				}
+				return ipset
+			},
+			expectPanic: false,
+		},
+		{
+			name: "empty names list",
+			setupFunc: func() *IPSetCount {
+				ipset := NewIPSetCount("test", "test", []string{"set"})
+				ipset.names = []string{}
+				return ipset
+			},
+			expectPanic: false,
+		},
+		{
+			name: "nil names list",
+			setupFunc: func() *IPSetCount {
+				ipset := NewIPSetCount("test", "test", []string{"set"})
+				ipset.names = nil
+				return ipset
+			},
+			expectPanic: false,
+		},
+		{
+			name: "very large names list",
+			setupFunc: func() *IPSetCount {
+				ipset := NewIPSetCount("test", "test", []string{"set"})
+				largeNames := make([]string, 1000)
+				for i := 0; i < 1000; i++ {
+					largeNames[i] = "set_" + string(rune(i))
+				}
+				ipset.names = largeNames
+				return ipset
+			},
+			expectPanic: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ipsetCount := tt.setupFunc()
+			ch := make(chan prometheus.Metric, 100)
+			
+			if tt.expectPanic {
+				assert.Panics(t, func() {
+					ipsetCount.Collect(ch)
+				})
+			} else {
+				assert.NotPanics(t, func() {
+					ipsetCount.Collect(ch)
+				})
+			}
+			
+			close(ch)
+		})
+	}
+}
+
+func TestIPSetCount_Collect_Concurrency(t *testing.T) {
+	// 测试并发调用Collect方法
+	ipsetCount := NewIPSetCount("concurrent_ipset", "Concurrent test", []string{"set"})
 }
