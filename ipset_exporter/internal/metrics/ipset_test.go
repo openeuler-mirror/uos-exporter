@@ -72,6 +72,7 @@ func TestNewIPSetCount(t *testing.T) {
 			wantNil: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := NewIPSetCount(tt.fqname, tt.help, tt.labels)
@@ -155,6 +156,7 @@ func TestIPSetCount_SetNames(t *testing.T) {
 			expectedNames: []string{"test", "test", "test"}, // 允许重复
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ipsetCount := NewIPSetCount("test_metric", "Test help", []string{"set"})
@@ -180,6 +182,7 @@ func TestGetIPSetCollector(t *testing.T) {
 			name: "get global collector",
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			collector := GetIPSetCollector()
@@ -298,6 +301,7 @@ func TestIPSetCount_Collect_MockNetlink(t *testing.T) {
 			shouldLogError: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ipsetCount := NewIPSetCount("test_ipset_count", "Test metric", []string{"set"})
@@ -376,6 +380,7 @@ func TestIPSetCount_Collect_EdgeCases(t *testing.T) {
 			expectPanic: false,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ipsetCount := tt.setupFunc()
@@ -400,9 +405,12 @@ func TestIPSetCount_Collect_Concurrency(t *testing.T) {
 	// 测试并发调用Collect方法
 	ipsetCount := NewIPSetCount("concurrent_ipset", "Concurrent test", []string{"set"})
 	require.NotNil(t, ipsetCount)
+	
 	ipsetCount.SetNames([]string{"all"})
+	
 	numGoroutines := 10
 	done := make(chan bool, numGoroutines)
+	
 	for i := 0; i < numGoroutines; i++ {
 		go func(id int) {
 			defer func() { done <- true }()
@@ -419,6 +427,7 @@ func TestIPSetCount_Collect_Concurrency(t *testing.T) {
 			close(ch)
 		}(i)
 	}
+	
 	// 等待所有goroutine完成
 	for i := 0; i < numGoroutines; i++ {
 		<-done
@@ -429,14 +438,17 @@ func TestIPSetCount_MemoryUsage(t *testing.T) {
 	// 测试内存使用情况
 	ipsetCount := NewIPSetCount("memory_test", "Memory test", []string{"set"})
 	require.NotNil(t, ipsetCount)
+	
 	// 测试大量名称设置
 	largeNames := make([]string, 10000)
 	for i := 0; i < 10000; i++ {
 		largeNames[i] = "set_" + string(rune(i%1000))
 	}
+	
 	assert.NotPanics(t, func() {
 		ipsetCount.SetNames(largeNames)
 	})
+	
 	assert.Equal(t, largeNames, ipsetCount.names)
 }
 
@@ -444,6 +456,61 @@ func TestIPSetCount_StructureIntegrity(t *testing.T) {
 	// 测试结构体完整性
 	ipsetCount := NewIPSetCount("integrity_test", "Integrity test", []string{"set"})
 	require.NotNil(t, ipsetCount)
+	
 	// 验证结构体字段
 	assert.NotNil(t, ipsetCount.baseMetrics)
+	assert.NotNil(t, ipsetCount.names)
+	assert.IsType(t, []string{}, ipsetCount.names)
+	
+	// 验证baseMetrics字段
+	assert.NotNil(t, ipsetCount.baseMetrics.desc)
+	assert.NotNil(t, ipsetCount.baseMetrics.labels)
+	
+	// 测试字段访问
+	assert.NotPanics(t, func() {
+		_ = ipsetCount.names[0]
+		_ = ipsetCount.baseMetrics.labels
+	})
 }
+
+func TestIPSetCount_StringHandling(t *testing.T) {
+	// 测试字符串处理的边缘情况
+	tests := []struct {
+		name  string
+		names []string
+	}{
+		{
+			name:  "empty strings",
+			names: []string{"", "", ""},
+		},
+		{
+			name:  "whitespace strings",
+			names: []string{" ", "\t", "\n"},
+		},
+		{
+			name:  "very long strings",
+			names: []string{string(make([]byte, 10000))},
+		},
+		{
+			name:  "special characters",
+			names: []string{"!@#$%^&*()", "[]{}|\\", "~`"},
+		},
+		{
+			name:  "mixed content",
+			names: []string{"normal", "", "123", "!@#", "测试"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ipsetCount := NewIPSetCount("string_test", "String test", []string{"set"})
+			require.NotNil(t, ipsetCount)
+			
+			assert.NotPanics(t, func() {
+				ipsetCount.SetNames(tt.names)
+			})
+			
+			assert.Equal(t, tt.names, ipsetCount.names)
+		})
+	}
+} 
