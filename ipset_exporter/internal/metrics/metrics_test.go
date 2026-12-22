@@ -265,4 +265,10 @@ func TestBaseMetrics_Collect(t *testing.T) {
 }
 
 func TestBaseMetrics_CollectConcurrency(t *testing.T) {
+	// 测试并发收集指标
+	baseMetrics := NewMetrics("concurrent_metric", "Concurrent test metric", []string{"worker"})
+	require.NotNil(t, baseMetrics)
+	ch := make(chan prometheus.Metric, 100)
+	// 启动多个goroutine并发收集指标
+	numWorkers := 10
 }
