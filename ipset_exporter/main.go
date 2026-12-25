@@ -7,4 +7,8 @@ import (
 
 var (
 	Name    = "ipset_exporter"
+	Version = "1.0.0"
 )
+
+func main() {
+}
