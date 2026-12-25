@@ -207,4 +207,52 @@ func (s *Server) setupHttpServer() error {
 		logrus.Errorf("Failed to create landing page: %v", err)
 		return err
 	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		landPage.ServeHTTP(w, r)
+	})
+	favicon := NewFavicon()
+	mux.Handle("/favicon.ico", favicon)
+	s.server = server
+	logrus.Infof("Server is running on %s", addr)
+	if err != nil {
+		logrus.Errorf("Configuring the exporter failed: %v", err)
+		return err
+	}
+	return nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	req := s.createRequest(w, r)
+	for _, handler := range s.handlers {
+		handler(req)
+		if req.Error != nil {
+			return
+		}
+	}
+	promhttp.HandlerFor(s.promReg, promhttp.HandlerOpts{}).ServeHTTP(w, r)
+}
+
+func (s *Server) Use(handlerFuncs ...HandlerFunc) {
+	s.handlers = append(s.handlers, handlerFuncs...)
+}
+
+func (s *Server) createRequest(w http.ResponseWriter, r *http.Request) *Request {
+	req := NewRequest(w, r)
+	req.handlers = s.handlers
+	return req
+}
+
+func (s *Server) Run() error {
+	go utils.HandleSignals(s.Exit)
+	logrus.Infof("%s sucessfully setup. SetUp running.", s.Name)
+	logrus.Infof("Runing  %s", s.Name)
+	if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		logrus.Errorf("ListenAndServe Error: %s\n", err)
+		return err
+	}
+	return nil
+}
+
+func (s *Server) PrintVersion() {
+	logrus.Printf("%s version: %s\n", s.Name, s.Version)
 }
