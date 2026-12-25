@@ -6,4 +6,5 @@ import (
 )
 
 var (
+	Name    = "ipset_exporter"
 )
