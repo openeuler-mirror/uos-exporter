@@ -43,4 +43,42 @@ func (fr *FileRotator) Write(p []byte) (n int, err error) {
 	if err != nil {
 		return 0, err
 	}
+	if fr.shouldRotate() {
+		err = fr.rotate()
+		if err != nil {
+			return 0, err
+		}
+	}
+	n, err = fr.current.Write(p)
+	if err != nil {
+		return n, err
+	}
+	fr.size += int64(n)
+	return n, nil
+}
+
+func (fr *FileRotator) setupCurrent() error {
+	if fr.current == nil {
+		fileinfo, err := os.Stat(fr.basePath)
+		if err == nil {
+			fr.current, err = os.OpenFile(fr.basePath, os.O_APPEND|os.O_WRONLY, 0600)
+			if err != nil {
+				return err
+			}
+			fr.size = fileinfo.Size()
+			fr.startTime = fileinfo.ModTime()
+		} else if os.IsNotExist(err) {
+			fr.current, err = os.Create(fr.basePath)
+			if err != nil {
+				return err
+			}
+			fr.startTime = time.Now()
+		} else {
+			return err
+		}
+	}
+	return nil
+}
+
+func (fr *FileRotator) Close() error {
 }
