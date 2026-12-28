@@ -81,4 +81,40 @@ func (fr *FileRotator) setupCurrent() error {
 }
 
 func (fr *FileRotator) Close() error {
+	if fr.current != nil {
+		return fr.current.Close()
+	}
+	return nil
+}
+
+func (fr *FileRotator) shouldRotate() bool {
+	if fr.size > fr.maxSize || time.Now().Sub(fr.startTime) > fr.maxAge {
+		return true
+	}
+	return false
+}
+
+func (fr *FileRotator) rotate() error {
+	if fr.current != nil {
+		err := fr.current.Close()
+		if err != nil {
+			return err
+		}
+	}
+	for i := fr.keepFiles - 1; i > 0; i-- {
+		if !utils.FileExists(fr.getLogPath(i)) {
+			continue
+		}
+		if i == fr.keepFiles-1 {
+			err := os.Remove(fr.getLogPath(i))
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		err := os.Rename(fr.getLogPath(i), fr.getLogPath(i+1))
+		if err != nil {
+			return err
+		}
+	}
 }
