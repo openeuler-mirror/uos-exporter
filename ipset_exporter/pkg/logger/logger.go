@@ -15,4 +15,13 @@ type Config struct {
 }
 
 type fileLogConfig struct {
+	FileRotator *FileRotator
+	level       string
+}
+
+func NewConfig(level, logPath string, maxSize int64, maxAge time.Duration) fileLogConfig {
+	return fileLogConfig{
+		level:       level,
+		FileRotator: NewFileRotator(logPath, maxSize, maxAge),
+	}
 }
